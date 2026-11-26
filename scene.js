@@ -32,6 +32,35 @@ function surface(color, roughness = .9) {
   return new THREE.MeshStandardMaterial({ color, roughness });
 }
 
+function grain(ctx, width, height, amplitude, scale = 1) {
+  const pixels = ctx.getImageData(0, 0, width, height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const offset = (y * width + x) * 4;
+      const hash = Math.imul(x + 1, 1597334677) ^ Math.imul(y + 1, 3812015801);
+      const fine = ((hash ^ (hash >>> 16)) & 255) / 255 - .5;
+      const cloud = Math.sin(x / (13 * scale) + Math.cos(y / (21 * scale))) * .10;
+      for (let channel = 0; channel < 3; channel++) pixels.data[offset + channel] += (fine + cloud) * amplitude;
+    }
+  }
+  ctx.putImageData(pixels, 0, 0);
+}
+function mineral(color, amplitude, bumpScale) {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 256;
+  const ctx = tile.getContext('2d');
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, tile.width, tile.height);
+  grain(ctx, tile.width, tile.height, amplitude);
+  const map = new THREE.CanvasTexture(tile);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(3, 3);
+  map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const bumpMap = map.clone();
+  bumpMap.colorSpace = THREE.NoColorSpace;
+  return new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale, roughness: .92 });
+}
 function masonry() {
   const tile = document.createElement('canvas');
   tile.width = 512;
@@ -46,6 +75,7 @@ function masonry() {
       ctx.fillRect(column * 128 + (row % 2) * 64 + 2, row * 32 + 2, 124, 28);
     }
   }
+  grain(ctx, tile.width, tile.height, 17);
   const texture = new THREE.CanvasTexture(tile);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -53,12 +83,32 @@ function masonry() {
 }
 
 const brick = masonry();
-const plaster = surface('#dadad3');
-const screed = surface('#888982');
-const concrete = surface('#b5b5ad');
+const plaster = mineral('#dadad3', 5, .001);
+const screed = mineral('#91928b', 18, .0035);
+const concrete = mineral('#b5b5ad', 21, .004);
 const frame = surface('#30383b', .63);
+const reflectionScene = new THREE.Scene();
+reflectionScene.background = new THREE.Color('#adbdc6');
+const horizon = new THREE.Mesh(new THREE.SphereGeometry(8, 24, 12),
+  new THREE.MeshBasicMaterial({ color: '#838a76', side: THREE.BackSide }));
+horizon.scale.y = .25;
+horizon.position.y = -2;
+reflectionScene.add(horizon);
+const skyPanel = new THREE.Mesh(new THREE.PlaneGeometry(9, 5),
+  new THREE.MeshBasicMaterial({ color: '#f1f8ff', side: THREE.DoubleSide }));
+skyPanel.position.set(-2, 4, -5);
+skyPanel.lookAt(0, 0, 0);
+reflectionScene.add(skyPanel);
+const environmentGenerator = new THREE.PMREMGenerator(renderer);
+const reflections = environmentGenerator.fromScene(reflectionScene, .05);
+environmentGenerator.dispose();
+horizon.geometry.dispose();
+horizon.material.dispose();
+skyPanel.geometry.dispose();
+skyPanel.material.dispose();
 const glass = new THREE.MeshPhysicalMaterial({
-  color: '#c8e4e8', transparent: true, opacity: .24, roughness: .17, clearcoat: .8, depthWrite: false
+  color: '#dce8ec', envMap: reflections.texture, envMapIntensity: .65,
+  transparent: true, opacity: .23, roughness: .09, clearcoat: .85, depthWrite: false
 });
 function box(w, h, d, x, y, z, material) {
   const object = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -68,10 +118,13 @@ function box(w, h, d, x, y, z, material) {
   scene.add(object);
   return object;
 }
-function wallMaterial(span, rise) {
+function wallMaterial(span, rise, left, bottom) {
   const map = brick.clone();
   map.repeat.set(span / 1.04, rise / .56);
-  const exterior = new THREE.MeshStandardMaterial({ map, roughness: .92 });
+  map.offset.set(-left / 1.04, bottom / .56);
+  const bumpMap = map.clone();
+  bumpMap.colorSpace = THREE.NoColorSpace;
+  const exterior = new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: .022, roughness: .92 });
   return [plaster, plaster, plaster, plaster, plaster, exterior];
 }
 const thickness = .28;
@@ -103,7 +156,7 @@ box(width, height, .16, width / 2, height / 2, sideWallEnd + .08, plaster);
 function frontWall(left, right, bottom, top) {
   const w = right - left;
   const h = top - bottom;
-  box(w, h, thickness, (left + right) / 2, (bottom + top) / 2, 0, wallMaterial(w, h));
+  box(w, h, thickness, (left + right) / 2, (bottom + top) / 2, 0, wallMaterial(w, h, left, bottom));
 }
 frontWall(0, windowBlock.left, 0, height);
 frontWall(windowBlock.right, door.left, 0, height);
@@ -156,7 +209,7 @@ sideFrame.rotation.y = Math.PI / 2;
 scene.add(sideFrame);
 frameBlock(sideEnd - sideStart, sideHeight, sideFrame);
 
-scene.add(new THREE.HemisphereLight('#e8f2ff', '#b1a791', 2.15));
+scene.add(new THREE.HemisphereLight('#e8f2ff', '#aaa9a0', 1.85));
 const sunlight = new THREE.DirectionalLight('#fff0d8', 2.65);
 sunlight.position.set(4.8, 7, -5);
 sunlight.target.position.set(3, 0, 1);
