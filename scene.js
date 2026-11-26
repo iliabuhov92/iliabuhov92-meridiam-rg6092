@@ -173,7 +173,7 @@ function measure(start, end, label, openings = false) {
 }
 const formatted = mm => '≈ ' + new Intl.NumberFormat('ru', { maximumFractionDigits: 2 }).format(mm / 1000) + ' м';
 measure([.23, 0, .16], [.23, height, .16], 'Высота · ' + formatted(height * 1000));
-measure([0, .08, 1.72], [width - thickness / 2, .08, 1.72],
+measure([0, .08, .55], [width - thickness / 2, .08, .55],
   'Между стенами · ' + formatted(Math.round((width - thickness / 2) * 20) * 50));
 for (const block of [windowBlock, door]) {
   const item = opening(block.id);
