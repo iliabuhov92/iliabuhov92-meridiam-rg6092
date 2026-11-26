@@ -11,6 +11,10 @@ const xAxis = geometry.dimension_axes.x;
 const millimetresPerPixel = xAxis.span_mm / (xAxis.endpoints_px[1] - xAxis.endpoints_px[0]);
 const planX = px => (px - 566) * millimetresPerPixel / 1000;
 const width = xAxis.chain_mm[1] / 1000;
+const [frontChain, sideChain] = geometry.wall_dimension_chains;
+const yAxis = geometry.dimension_axes.y;
+const planY = px => (px - sideChain.edges_px[0]) * yAxis.span_mm
+  / (yAxis.endpoints_px[1] - yAxis.endpoints_px[0]) / 1000;
 const roomDepth = (366 - 242) * geometry.dimension_axes.y.span_mm / (569 - 143) / 1000;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#c8dae1');
@@ -71,13 +75,15 @@ function wallMaterial(span, rise) {
   return [plaster, plaster, plaster, plaster, plaster, exterior];
 }
 const thickness = .28;
+const innerRight = planX(frontChain.edges_px.at(-1));
+const rightWallCenter = innerRight + thickness / 2;
+const sideWallEnd = planY(sideChain.edges_px.at(-1));
 const patioDepth = passport.zones.find(zone => zone.name === 'Терраса').dimensions_mm.deck_segments[1] / 1000;
 const opening = id => geometry.opening_register.find(item => item.id === id);
 function frontOpening(id) {
   const item = opening(id);
-  const center = planX((item.plan_edges_px[0] + item.plan_edges_px[1]) / 2);
-  const w = item.visual_width_mm / 1000;
-  return { id, left: center - w / 2, right: center + w / 2, height: item.visual_height_mm / 1000 };
+  const [left, right] = item.plan_edges_px.map(planX);
+  return { id, left, right, height: item.visual_height_mm / 1000 };
 }
 const windowBlock = frontOpening('WIN-03');
 const door = frontOpening('DOOR-01');
@@ -88,14 +94,12 @@ box(width, .15, roomDepth, width / 2, height + .075, roomDepth / 2, plaster);
 box(40, .15, 40, width / 2, -.43, 0, surface('#748270'));
 box(.16, height, roomDepth, -.08, height / 2, roomDepth / 2, plaster);
 // Continue the shell past the living area so the kitchen boundary stays open.
-const continuation = 2.4;
+const continuation = sideWallEnd - roomDepth;
 const continuationCenter = roomDepth + continuation / 2;
 box(width, .16, continuation, width / 2, -.08, continuationCenter, screed);
 box(width, .15, continuation, width / 2, height + .075, continuationCenter, plaster);
-for (const x of [-.08, width]) {
-  box(.16, height, continuation, x, height / 2, continuationCenter, plaster);
-}
-box(width, height, .16, width / 2, height / 2, roomDepth + continuation, plaster);
+box(.16, height, continuation, -.08, height / 2, continuationCenter, plaster);
+box(width, height, .16, width / 2, height / 2, sideWallEnd + .08, plaster);
 function frontWall(left, right, bottom, top) {
   const w = right - left;
   const h = top - bottom;
@@ -141,15 +145,13 @@ for (const block of [windowBlock, door]) {
 }
 
 const side = opening('WIN-04');
-const sideCenter = ((side.plan_edges_px[0] + side.plan_edges_px[1]) / 2 - 242) * 13.17 / 426;
-const sideStart = sideCenter - side.visual_width_mm / 2000;
-const sideEnd = sideCenter + side.visual_width_mm / 2000;
+const [sideStart, sideEnd] = side.plan_edges_px.map(planY);
 const sideHeight = side.visual_height_mm / 1000;
-for (const [start,end,bottom,top] of [[0,sideStart,0,height],[sideEnd,roomDepth,0,height],[sideStart,sideEnd,sideHeight,height]]) {
-  box(thickness, top - bottom, end - start, width, (bottom + top) / 2, (start + end) / 2, plaster);
+for (const [start,end,bottom,top] of [[0,sideStart,0,height],[sideEnd,sideWallEnd,0,height],[sideStart,sideEnd,sideHeight,height]]) {
+  box(thickness, top - bottom, end - start, rightWallCenter, (bottom + top) / 2, (start + end) / 2, plaster);
 }
 const sideFrame = new THREE.Group();
-sideFrame.position.set(width, 0, sideEnd);
+sideFrame.position.set(rightWallCenter, 0, sideEnd);
 sideFrame.rotation.y = Math.PI / 2;
 scene.add(sideFrame);
 frameBlock(sideEnd - sideStart, sideHeight, sideFrame);
@@ -168,7 +170,7 @@ const measures = [];
 const controls = document.querySelector('nav');
 const heading = document.querySelector('header');
 const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-function measure(start, end, label, openings = false) {
+function measure(start, end, label, openings = false, chain = false) {
   const a = new THREE.Vector3(...start);
   const b = new THREE.Vector3(...end);
   const tick = start[1] === end[1] ? new THREE.Vector3(0, .06, 0) : new THREE.Vector3(.06, 0, 0);
@@ -180,20 +182,33 @@ function measure(start, end, label, openings = false) {
   tag.className = 'measure';
   tag.textContent = label;
   viewport.append(tag);
-  measures.push({ line, tag, openings, center: a.clone().lerp(b, .5) });
+  measures.push({ line, tag, openings, chain, center: a.clone().lerp(b, .5) });
 }
-const formatted = mm => '≈ ' + new Intl.NumberFormat('ru', { maximumFractionDigits: 2 }).format(mm / 1000) + ' м';
+const formatted = mm => '≈ ' + new Intl.NumberFormat('ru', { maximumFractionDigits: 3 }).format(Math.round(mm / 10) / 100) + ' м';
 measure([.23, 0, .16], [.23, height, .16], 'Высота · ' + formatted(height * 1000));
-measure([0, .08, .55], [width - thickness / 2, .08, .55],
-  'Между стенами · ' + formatted(Math.round((width - thickness / 2) * 20) * 50));
+measure([0, .08, .55], [innerRight, .08, .55],
+  'Между стенами · ' + formatted(frontChain.total_mm));
 for (const block of [windowBlock, door]) {
   const item = opening(block.id);
-  measure([block.left, block.height, 0], [block.right, block.height, 0], 'Ширина блока · ' + formatted(item.visual_width_mm), true);
   measure([block.right, 0, 0], [block.right, block.height, 0], 'Высота блока · ' + formatted(item.visual_height_mm), true);
 }
 
-measure([width, 0, sideStart], [width, 0, sideEnd], 'Ширина блока · ' + formatted(side.visual_width_mm), true);
-measure([width, 0, sideEnd], [width, sideHeight, sideEnd], 'Высота блока · ' + formatted(side.visual_height_mm), true);
+measure([innerRight, 0, sideEnd], [innerRight, sideHeight, sideEnd], 'Высота блока · ' + formatted(side.visual_height_mm), true);
+
+const dimensionList = document.querySelector('#dimension-list');
+for (const chain of [frontChain, sideChain]) {
+  for (const [index, name] of chain.names.entries()) {
+    const [from, to] = chain.edges_px.slice(index, index + 2);
+    const value = formatted(chain.segments_mm[index]);
+    const point = px => chain.axis === 'x'
+      ? [planX(px), .35, thickness / 2]
+      : [innerRight, .35, planY(px)];
+    measure(point(from), point(to), value, true, true);
+    const entry = document.createElement('li');
+    entry.textContent = name + ' · ' + value;
+    dimensionList.append(entry);
+  }
+}
 
 const doorX = (door.left + door.right) / 2;
 const views = {
@@ -233,6 +248,7 @@ const openingButton = document.querySelector('#openings');
 openingButton.hidden = new URLSearchParams(location.search).get('mode') !== 'meeting';
 openingButton.onclick = event => {
   showOpenings = !showOpenings;
+  dimensionList.hidden = !showOpenings;
   event.currentTarget.setAttribute('aria-pressed', String(showOpenings));
 };
 const canvas = renderer.domElement;
@@ -274,6 +290,7 @@ function render(now) {
   }
   camera.updateMatrixWorld();
   const occupied = [controls.getBoundingClientRect(), heading.getBoundingClientRect()];
+  if (showOpenings) occupied.push(dimensionList.getBoundingClientRect());
   for (const measure of measures) {
     const p = measure.center.clone().project(camera);
     let visible = (!measure.openings || showOpenings) && p.z > -1 && p.z < 1 && Math.abs(p.x) < .90 && Math.abs(p.y) < .85;
@@ -286,7 +303,7 @@ function render(now) {
         && !occupied.some(rect => overlaps(bounds, rect));
       if (visible) occupied.push(bounds);
     }
-    measure.line.visible = visible;
+    measure.line.visible = measure.chain ? showOpenings : visible;
     measure.tag.hidden = !visible;
   }
   renderer.render(scene, camera);

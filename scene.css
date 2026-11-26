@@ -8,3 +8,5 @@ button[aria-pressed=true]{background:#b6dae2;color:#101d23}button:focus-visible{
 #feedback{bottom:16px;right:16px;pointer-events:none;max-width:260px}#feedback[data-ready=true]{display:none}
 .measure{position:absolute;pointer-events:none;transform:translate(-50%,-50%);background:#11272eed;color:#e1fcff;padding:4px 8px;border:1px solid #90d3db;border-radius:5px;font-size:13px;white-space:nowrap}
 @media(max-width:650px){nav{padding:7px}button{padding:7px;font-size:13px}#feedback{bottom:120px}}
+#dimension-list{position:absolute;right:12px;bottom:130px;max-width:calc(100% - 24px);max-height:25vh;overflow:auto;margin:0;padding:10px 14px;background:#142127f5;border:1px solid #ffffff30;border-radius:10px;list-style:none;font-size:13px}
+#dimension-list li+li{margin-top:5px}

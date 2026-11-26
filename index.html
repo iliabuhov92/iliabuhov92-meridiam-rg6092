@@ -7,7 +7,7 @@
 <header><strong>МЕРИДИАМ</strong><span>Rg6092 · Гостиная и терраса</span></header>
 <nav aria-label="Ракурс и размеры">
 <button id="inside" type="button" aria-pressed="true">Гостиная</button><button id="threshold" type="button" aria-pressed="false">У двери</button><button id="outside" type="button" aria-pressed="false">Терраса</button>
-<button id="openings" type="button" aria-pressed="false">Размеры проёмов</button>
-</nav><p id="feedback" role="status">Загрузка сцены…</p>
+<button id="openings" type="button" aria-controls="dimension-list" aria-pressed="false">Простенки и проёмы</button>
+</nav><ul id="dimension-list" aria-label="Размеры простенков и проёмов" hidden></ul><p id="feedback" role="status">Загрузка сцены…</p>
 <script>window.addEventListener('error', () => {const status = document.querySelector('#feedback'); if (status.dataset.ready !== 'true') status.textContent = 'Сцена не загрузилась. Проверьте доступ к интернету и WebGL.';}, true);</script>
 </body></html>
