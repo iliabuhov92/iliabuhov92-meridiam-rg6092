@@ -216,13 +216,23 @@ function kitchenWall(left, right, bottom, top) {
   const cladding = wallMaterial(span, rise, left, bottom);
   cladding[4] = cladding[5];
   cladding[5] = plaster;
-  box(span, rise, thickness, (left + right) / 2, (bottom + top) / 2,
+  const wall = box(span, rise, thickness, (left + right) / 2, (bottom + top) / 2,
     sideWallEnd + thickness / 2, cladding);
+  // Keep the interior plaster coordinates aligned across the window opening.
+  const positions = wall.geometry.getAttribute('position');
+  const uv = wall.geometry.getAttribute('uv');
+  const interior = wall.geometry.groups[5];
+  const indices = wall.geometry.getIndex();
+  for (let i = interior.start; i < interior.start + interior.count; i++) {
+    const j = indices.getX(i);
+    uv.setXY(j, -(positions.getX(j) + wall.position.x) / 3,
+      (positions.getY(j) + wall.position.y) / 2);
+  }
 }
-kitchenWall(kitchenLeft, kitchenWindow.left, 0, height);
-kitchenWall(kitchenWindow.right, innerRight + thickness, 0, height);
-kitchenWall(kitchenWindow.left, kitchenWindow.right, 0, kitchenSill);
-kitchenWall(kitchenWindow.left, kitchenWindow.right, kitchenHead, height);
+kitchenWall(kitchenLeft, innerRight + thickness, 0, kitchenSill);
+kitchenWall(kitchenLeft, kitchenWindow.left, kitchenSill, kitchenHead);
+kitchenWall(kitchenWindow.right, innerRight + thickness, kitchenSill, kitchenHead);
+kitchenWall(kitchenLeft, innerRight + thickness, kitchenHead, height);
 function frontWall(left, right, bottom, top) {
   const w = right - left;
   const h = top - bottom;
@@ -300,6 +310,16 @@ function beveledBox(w, h, d, radius, x, y, z, material) {
 
 const kitchenWindowWidth = kitchenWindow.right - kitchenWindow.left;
 const kitchenWindowCenter = (kitchenWindow.left + kitchenWindow.right) / 2;
+// Lythwood Field backplate DSC08780, Poly Haven (CC0).
+const kitchenGardenMap = await textureLoader.loadAsync('materials/kitchen-garden.webp');
+kitchenGardenMap.colorSpace = THREE.SRGBColorSpace;
+const kitchenGarden = new THREE.Mesh(new THREE.PlaneGeometry(21, 14.02),
+  new THREE.MeshBasicMaterial({ map: kitchenGardenMap, toneMapped: false, fog: false }));
+kitchenGarden.rotation.y = Math.PI;
+kitchenGarden.position.set(kitchenWindowCenter - .8, 1.9, sideWallEnd + 9);
+kitchenGarden.visible = false;
+scene.add(kitchenGarden);
+
 const kitchenFrame = new THREE.Group();
 kitchenFrame.position.set(kitchenWindow.left, kitchenSill, sideWallEnd + .102);
 scene.add(kitchenFrame);
@@ -612,6 +632,7 @@ function updateViewZoom() {
 }
 function select(id, animate, focus) {
   activeView = id;
+  kitchenGarden.visible = id === 'kitchen';
   if (!focus) markDimension();
   const view = views[id];
   const lookAt = focus ? focus.center.toArray() : view.target;
