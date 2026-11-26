@@ -235,7 +235,9 @@ function measure(start, end, label, openings = false, chain = false) {
   tag.className = 'measure';
   tag.textContent = label;
   viewport.append(tag);
-  measures.push({ line, tag, openings, chain, center: a.clone().lerp(b, .5) });
+  const item = { line, tag, openings, chain, ends: [a, b], center: a.clone().lerp(b, .5) };
+  measures.push(item);
+  return item;
 }
 const formatted = mm => '≈ ' + new Intl.NumberFormat('ru', { maximumFractionDigits: 3 }).format(Math.round(mm / 10) / 100) + ' м';
 measure([.23, 0, .16], [.23, height, .16], 'Высота · ' + formatted(height * 1000));
@@ -249,6 +251,7 @@ for (const block of [windowBlock, door]) {
 measure([innerRight, 0, sideEnd], [innerRight, sideHeight, sideEnd], 'Высота блока · ' + formatted(side.visual_height_mm), true);
 
 const dimensionList = document.querySelector('#dimension-list');
+let selectedDimension;
 for (const chain of [frontChain, sideChain]) {
   for (const [index, name] of chain.names.entries()) {
     const [from, to] = chain.edges_px.slice(index, index + 2);
@@ -256,9 +259,18 @@ for (const chain of [frontChain, sideChain]) {
     const point = px => chain.axis === 'x'
       ? [planX(px), .35, thickness / 2]
       : [innerRight, .35, planY(px)];
-    measure(point(from), point(to), value, true, true);
+    const item = measure(point(from), point(to), value, true, true);
     const entry = document.createElement('li');
-    entry.textContent = name + ' · ' + value;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-pressed', 'false');
+    button.textContent = name + ' · ' + value;
+    item.button = button;
+    button.addEventListener('click', () => {
+      markDimension(item);
+      select('inside', true, item);
+    });
+    entry.append(button);
     dimensionList.append(entry);
   }
 }
@@ -276,24 +288,50 @@ let pitchOffset = 0;
 let showOpenings = false;
 let drag;
 
-function select(id, animate) {
+function markDimension(item) {
+  if (selectedDimension) {
+    selectedDimension.button.setAttribute('aria-pressed', 'false');
+    selectedDimension.line.material.color.set('#62d9ed');
+  }
+  selectedDimension = item;
+  if (item) {
+    item.button.setAttribute('aria-pressed', 'true');
+    item.line.material.color.set('#ffe08a');
+  }
+}
+function select(id, animate, focus) {
+  if (!focus) markDimension();
   const view = views[id];
+  const lookAt = focus ? focus.center.toArray() : view.target;
   for (const key of Object.keys(views)) {
     document.querySelector('#' + key).setAttribute('aria-pressed', String(key === id));
   }
   yawOffset = pitchOffset = 0;
   const end = new THREE.Vector3(...view.position);
+  camera.zoom = 1;
+  if (focus) {
+    const framing = new THREE.PerspectiveCamera(camera.fov, camera.aspect, camera.near, camera.far);
+    framing.position.copy(end);
+    framing.lookAt(...lookAt);
+    framing.updateMatrixWorld();
+    const extent = Math.max(...focus.ends.map(point => {
+      const projected = point.clone().project(framing);
+      return Math.max(Math.abs(projected.x), Math.abs(projected.y));
+    }));
+    camera.zoom = Math.min(1, .82 / extent);
+  }
+  camera.updateProjectionMatrix();
   if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const destination = new THREE.PerspectiveCamera();
     destination.position.copy(end);
-    destination.lookAt(...view.target);
+    destination.lookAt(...lookAt);
     flight = { start: camera.position.clone(), end, time: performance.now(),
       rotationStart: camera.quaternion.clone(), rotationEnd: destination.quaternion.clone(),
-      target: new THREE.Vector3(...view.target) };
+      target: new THREE.Vector3(...lookAt) };
   } else {
     flight = undefined;
     camera.position.copy(end);
-    target.set(...view.target);
+    target.set(...lookAt);
   }
 }
 for (const key of Object.keys(views)) document.querySelector('#' + key).onclick = () => select(key, true);
@@ -302,6 +340,7 @@ openingButton.hidden = new URLSearchParams(location.search).get('mode') !== 'mee
 openingButton.onclick = event => {
   showOpenings = !showOpenings;
   dimensionList.hidden = !showOpenings;
+  if (!showOpenings && selectedDimension) select('inside', true);
   event.currentTarget.setAttribute('aria-pressed', String(showOpenings));
 };
 const canvas = renderer.domElement;
@@ -346,7 +385,8 @@ function render(now) {
   if (showOpenings) occupied.push(dimensionList.getBoundingClientRect());
   for (const measure of measures) {
     const p = measure.center.clone().project(camera);
-    let visible = (!measure.openings || showOpenings) && p.z > -1 && p.z < 1 && Math.abs(p.x) < .90 && Math.abs(p.y) < .85;
+    const active = !selectedDimension || measure === selectedDimension;
+    let visible = active && (!measure.openings || showOpenings) && p.z > -1 && p.z < 1 && Math.abs(p.x) < .90 && Math.abs(p.y) < .85;
     measure.tag.style.left = (p.x + 1) * 50 + '%';
     measure.tag.style.top = (1 - p.y) * 50 + '%';
     measure.tag.hidden = !visible;
@@ -356,7 +396,7 @@ function render(now) {
         && !occupied.some(rect => overlaps(bounds, rect));
       if (visible) occupied.push(bounds);
     }
-    measure.line.visible = measure.chain ? showOpenings : visible;
+    measure.line.visible = measure.chain ? showOpenings && active : visible;
     measure.tag.hidden = !visible;
   }
   renderer.render(scene, camera);
