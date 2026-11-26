@@ -127,25 +127,15 @@ const [plaster, screed] = await Promise.all([
 const concrete = mineral('#b5b5ad', 31, .0006, .92);
 const frame = surface('#30383b', .49);
 const gasket = surface('#1b2225', .82);
-const reflectionScene = new THREE.Scene();
-reflectionScene.background = new THREE.Color('#adbdc6');
-const horizon = new THREE.Mesh(new THREE.SphereGeometry(8, 24, 12),
-  new THREE.MeshBasicMaterial({ color: '#838a76', side: THREE.BackSide }));
-horizon.scale.y = .25;
-horizon.position.y = -2;
-reflectionScene.add(horizon);
-const skyPanel = new THREE.Mesh(new THREE.PlaneGeometry(9, 5),
-  new THREE.MeshBasicMaterial({ color: '#f1f8ff', side: THREE.DoubleSide }));
-skyPanel.position.set(-2, 4, -5);
-skyPanel.lookAt(0, 0, 0);
-reflectionScene.add(skyPanel);
+const meadow = await textureLoader.loadAsync('materials/meadow.webp');
+meadow.colorSpace = THREE.SRGBColorSpace;
+meadow.mapping = THREE.EquirectangularReflectionMapping;
+scene.background = meadow;
+scene.backgroundRotation.y = 1.15;
+scene.backgroundIntensity = .94;
 const environmentGenerator = new THREE.PMREMGenerator(renderer);
-const reflections = environmentGenerator.fromScene(reflectionScene, .05);
+const reflections = environmentGenerator.fromEquirectangular(meadow);
 environmentGenerator.dispose();
-horizon.geometry.dispose();
-horizon.material.dispose();
-skyPanel.geometry.dispose();
-skyPanel.material.dispose();
 const glass = new THREE.MeshPhysicalMaterial({
   color: '#f7fcfc', envMap: reflections.texture, envMapIntensity: .95,
   transmission: .96, thickness: .018, ior: 1.5, roughness: .065,
@@ -201,13 +191,14 @@ for (let i = 0; i < floorVertices.count; i++) {
   const rear = sideWallEnd - z;
   const partition = z >= partitionStart && x >= kitchenLeft ? x - kitchenLeft : Infinity;
   const distance = Math.min(x, innerRight - x, rear, partition);
-  const shade = 1 - .20 * Math.exp(-Math.max(0, distance) / .13);
+  const cloud = Math.sin(x * 2.3 + Math.sin(z * 1.4)) * Math.cos(z * 1.6 - x * .7);
+  const shade = 1 - .24 * Math.exp(-Math.max(0, distance) / .12) + cloud * .072;
   floorColors.push(shade, shade, shade);
 }
 floor.geometry.setAttribute('color', new THREE.Float32BufferAttribute(floorColors, 3));
 box(width, .16, patioDepth, width / 2, -.08, -patioDepth / 2, concrete);
 box(width, .15, roomDepth, width / 2, height + .075, roomDepth / 2, plaster);
-box(40, .15, 40, width / 2, -.43, 0, surface('#748270'));
+
 box(.16, height, roomDepth, -.08, height / 2, roomDepth / 2, plaster);
 // Continue the shell past the living area so the kitchen boundary stays open.
 const continuation = sideWallEnd - roomDepth;
@@ -343,7 +334,7 @@ sideFrame.rotation.y = Math.PI / 2;
 scene.add(sideFrame);
 frameBlock(sideEnd - sideStart, sideHeight, sideFrame);
 
-scene.add(new THREE.HemisphereLight('#e9f3ff', '#bac0b8', 1.56));
+scene.add(new THREE.HemisphereLight('#e9f3ff', '#cbc8bd', 1.28));
 const sunlight = new THREE.DirectionalLight('#fff4e5', 2.35);
 sunlight.position.set(4.8, 7, -5);
 sunlight.target.position.set(3, 0, 1);
@@ -356,10 +347,16 @@ const skyFill = new THREE.DirectionalLight('#dcecff', .42);
 skyFill.position.set(-1, 3.2, -2.8);
 skyFill.target.position.set(2.8, .7, 2.7);
 scene.add(skyFill, skyFill.target);
-const windowFill = new THREE.SpotLight('#e9efff', 11, 8, .98, .92, 2);
-windowFill.position.set((kitchenWindow.left + kitchenWindow.right) / 2, kitchenHead - .2, sideWallEnd - .12);
-windowFill.target.position.set(kitchenLeft + 1.05, .12, sideWallEnd - 2.1);
-scene.add(windowFill, windowFill.target);
+const kitchenDaylight = new THREE.DirectionalLight('#edf2ff', 1.38);
+const windowCenter = (kitchenWindow.left + kitchenWindow.right) / 2;
+kitchenDaylight.position.set(windowCenter + .95, 5.2, sideWallEnd + 4);
+kitchenDaylight.target.position.set(windowCenter - .45, .10, sideWallEnd - 1.35);
+kitchenDaylight.castShadow = true;
+kitchenDaylight.shadow.mapSize.set(768, 768);
+Object.assign(kitchenDaylight.shadow.camera, { left: -3.2, right: 3.2, top: 3.1, bottom: -3.1, near: .1, far: 18 });
+kitchenDaylight.shadow.normalBias = .012;
+kitchenDaylight.shadow.radius = 3.6;
+scene.add(kitchenDaylight, kitchenDaylight.target);
 scene.add(sunlight, sunlight.target);
 
 const measures = [];
