@@ -23,9 +23,10 @@ const camera = new THREE.PerspectiveCamera(62, 1, .025, 50);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.transmissionResolutionScale = .6;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.09;
 viewport.append(renderer.domElement);
 
 function surface(color, roughness = .9) {
@@ -86,7 +87,8 @@ const brick = masonry();
 const plaster = mineral('#dadad3', 5, .001);
 const screed = mineral('#91928b', 18, .0035);
 const concrete = mineral('#b5b5ad', 21, .004);
-const frame = surface('#30383b', .63);
+const frame = surface('#30383b', .49);
+const gasket = surface('#1b2225', .82);
 const reflectionScene = new THREE.Scene();
 reflectionScene.background = new THREE.Color('#adbdc6');
 const horizon = new THREE.Mesh(new THREE.SphereGeometry(8, 24, 12),
@@ -107,8 +109,9 @@ horizon.material.dispose();
 skyPanel.geometry.dispose();
 skyPanel.material.dispose();
 const glass = new THREE.MeshPhysicalMaterial({
-  color: '#dce8ec', envMap: reflections.texture, envMapIntensity: .65,
-  transparent: true, opacity: .23, roughness: .09, clearcoat: .85, depthWrite: false
+  color: '#f7fcfc', envMap: reflections.texture, envMapIntensity: .95,
+  transmission: .96, thickness: .018, ior: 1.5, roughness: .065,
+  attenuationColor: new THREE.Color('#e5f2ee'), attenuationDistance: .6
 });
 function box(w, h, d, x, y, z, material) {
   const object = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -172,7 +175,14 @@ function frameBlock(span, rise, group, paneDetails = true) {
   part(border, rise, span - border / 2, rise / 2, frame);
   part(span, border, span / 2, rise - border / 2, frame);
   part(span, border, span / 2, border / 2, frame);
-  part(span - border * 2, rise - border * 2, span / 2, rise / 2, glass, .018);
+  const seal = .012;
+  const innerWidth = span - border * 2;
+  const innerHeight = rise - border * 2;
+  part(seal, innerHeight, border + seal / 2, rise / 2, gasket, .036);
+  part(seal, innerHeight, span - border - seal / 2, rise / 2, gasket, .036);
+  part(innerWidth, seal, span / 2, border + seal / 2, gasket, .036);
+  part(innerWidth, seal, span / 2, rise - border - seal / 2, gasket, .036);
+  part(innerWidth - seal * 2, innerHeight - seal * 2, span / 2, rise / 2, glass, .018);
   if (paneDetails) part(.038, rise - border * 2, span / 2, rise / 2, frame);
 }
 for (const block of [windowBlock, door]) {
@@ -209,14 +219,19 @@ sideFrame.rotation.y = Math.PI / 2;
 scene.add(sideFrame);
 frameBlock(sideEnd - sideStart, sideHeight, sideFrame);
 
-scene.add(new THREE.HemisphereLight('#e8f2ff', '#aaa9a0', 1.85));
-const sunlight = new THREE.DirectionalLight('#fff0d8', 2.65);
+scene.add(new THREE.HemisphereLight('#e9f3ff', '#bac0b8', 1.56));
+const sunlight = new THREE.DirectionalLight('#fff4e5', 2.35);
 sunlight.position.set(4.8, 7, -5);
 sunlight.target.position.set(3, 0, 1);
 sunlight.castShadow = true;
 sunlight.shadow.mapSize.set(1024, 1024);
 Object.assign(sunlight.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, far: 24 });
-sunlight.shadow.normalBias = .025;
+sunlight.shadow.normalBias = .018;
+sunlight.shadow.radius = 2.25;
+const skyFill = new THREE.DirectionalLight('#dcecff', .42);
+skyFill.position.set(-1, 3.2, -2.8);
+skyFill.target.position.set(2.8, .7, 2.7);
+scene.add(skyFill, skyFill.target);
 scene.add(sunlight, sunlight.target);
 
 const measures = [];
@@ -278,7 +293,7 @@ for (const chain of [frontChain, sideChain]) {
 const doorX = (door.left + door.right) / 2;
 const views = {
   inside: { position: [doorX, 1.58, 3.2], target: [3.15, 1.34, 0] },
-  threshold: { position: [doorX, 1.58, 0], target: [3.3, 1.34, -2] },
+  threshold: { position: [doorX, 1.58, .92], target: [3.45, 1.24, -.19] },
   outside: { position: [doorX, 1.58, -2.22], target: [3.6, 1.34, 0] }
 };
 const target = new THREE.Vector3();
