@@ -54,7 +54,7 @@ const screed = surface('#888982');
 const concrete = surface('#b5b5ad');
 const frame = surface('#30383b', .63);
 const glass = new THREE.MeshPhysicalMaterial({
-  color: '#c8e4e8', transparent: true, opacity: .17, roughness: .12, depthWrite: false
+  color: '#c8e4e8', transparent: true, opacity: .24, roughness: .17, clearcoat: .8, depthWrite: false
 });
 function box(w, h, d, x, y, z, material) {
   const object = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -87,7 +87,15 @@ box(width, .16, patioDepth, width / 2, -.08, -patioDepth / 2, concrete);
 box(width, .15, roomDepth, width / 2, height + .075, roomDepth / 2, plaster);
 box(40, .15, 40, width / 2, -.43, 0, surface('#748270'));
 box(.16, height, roomDepth, -.08, height / 2, roomDepth / 2, plaster);
-// The cut toward the kitchen stays open in this fragment.
+// Continue the shell past the living area so the kitchen boundary stays open.
+const continuation = 2.4;
+const continuationCenter = roomDepth + continuation / 2;
+box(width, .16, continuation, width / 2, -.08, continuationCenter, screed);
+box(width, .15, continuation, width / 2, height + .075, continuationCenter, plaster);
+for (const x of [-.08, width]) {
+  box(.16, height, continuation, x, height / 2, continuationCenter, plaster);
+}
+box(width, height, .16, width / 2, height / 2, roomDepth + continuation, plaster);
 function frontWall(left, right, bottom, top) {
   const w = right - left;
   const h = top - bottom;
@@ -157,6 +165,9 @@ sunlight.shadow.normalBias = .025;
 scene.add(sunlight, sunlight.target);
 
 const measures = [];
+const controls = document.querySelector('nav');
+const heading = document.querySelector('header');
+const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 function measure(start, end, label, openings = false) {
   const a = new THREE.Vector3(...start);
   const b = new THREE.Vector3(...end);
@@ -262,13 +273,21 @@ function render(now) {
     camera.rotateX(pitchOffset);
   }
   camera.updateMatrixWorld();
+  const occupied = [controls.getBoundingClientRect(), heading.getBoundingClientRect()];
   for (const measure of measures) {
     const p = measure.center.clone().project(camera);
-    const visible = (!measure.openings || showOpenings) && p.z > -1 && p.z < 1 && Math.abs(p.x) < .90 && Math.abs(p.y) < .85;
-    measure.line.visible = visible;
-    measure.tag.hidden = !visible;
+    let visible = (!measure.openings || showOpenings) && p.z > -1 && p.z < 1 && Math.abs(p.x) < .90 && Math.abs(p.y) < .85;
     measure.tag.style.left = (p.x + 1) * 50 + '%';
     measure.tag.style.top = (1 - p.y) * 50 + '%';
+    measure.tag.hidden = !visible;
+    if (visible) {
+      const bounds = measure.tag.getBoundingClientRect();
+      visible = bounds.left >= 8 && bounds.right <= viewport.clientWidth - 8
+        && !occupied.some(rect => overlaps(bounds, rect));
+      if (visible) occupied.push(bounds);
+    }
+    measure.line.visible = visible;
+    measure.tag.hidden = !visible;
   }
   renderer.render(scene, camera);
 }
