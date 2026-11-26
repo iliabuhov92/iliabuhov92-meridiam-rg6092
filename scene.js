@@ -125,10 +125,11 @@ const [plaster, screed] = await Promise.all([
   scannedSurface('screed', .28, .87)
 ]);
 // Warm, fine-grained finish matched to the kitchen photo reference.
-const kitchenPlaster = plaster.clone();
-kitchenPlaster.color.set('#f3eadc');
-kitchenPlaster.normalScale.set(.40, .40);
-kitchenPlaster.roughness = .91;
+const kitchenPlaster = mineral('#ddd4c7', 38, 0, .92);
+kitchenPlaster.map.wrapS = kitchenPlaster.map.wrapT = THREE.RepeatWrapping;
+kitchenPlaster.map.repeat.set(4.5, 3);
+kitchenPlaster.normalMap = plaster.normalMap;
+kitchenPlaster.normalScale.set(.85, .85);
 
 const concrete = mineral('#b5b5ad', 31, .0006, .92);
 const frame = surface('#30383b', .49);
@@ -198,9 +199,11 @@ for (let i = 0; i < floorVertices.count; i++) {
   const partition = z >= partitionStart && x >= kitchenLeft ? x - kitchenLeft : Infinity;
   const distance = Math.min(x, innerRight - x, rear, partition);
   const cloud = Math.sin(x * 2.3 + Math.sin(z * 1.4)) * Math.cos(z * 1.6 - x * .7);
-  const shade = 1 - .24 * Math.exp(-Math.max(0, distance) / .12) + cloud * .072;
   const kitchenWeight = THREE.MathUtils.smoothstep(x, kitchenLeft, kitchenLeft + .08)
     * THREE.MathUtils.smoothstep(z, partitionStart, partitionStart + .30);
+  const contactDepth = THREE.MathUtils.lerp(.12, .09, kitchenWeight);
+  const contactStrength = THREE.MathUtils.lerp(.24, .28, kitchenWeight);
+  const shade = 1 - contactStrength * Math.exp(-Math.max(0, distance) / contactDepth) + cloud * .072;
   floorColors.push(shade * (1 + .025 * kitchenWeight),
     shade * (1 - .018 * kitchenWeight), shade * (1 - .105 * kitchenWeight));
 }
@@ -401,7 +404,14 @@ profileRing(sashLeft + sashGap, outerFace + sashGap, paneWidth - 2 * sashGap,
 const paneGlass = glass.clone();
 paneGlass.roughness = .055;
 paneGlass.thickness = .004;
-paneGlass.envMapIntensity = .76;
+paneGlass.envMapIntensity = .93;
+const kitchenReflection = new THREE.WebGLCubeRenderTarget(128, {
+  type: renderer.extensions.has('EXT_color_buffer_float') ? THREE.HalfFloatType : THREE.UnsignedByteType
+});
+const kitchenReflectionCamera = new THREE.CubeCamera(.06, 24, kitchenReflection);
+kitchenReflectionCamera.position.set(kitchenWindowCenter, kitchenSill + kitchenWindowHeight / 2,
+  sideWallEnd - .08);
+let kitchenReflectionReady = false;
 
 function kitchenPane(left, bottom, w, h, inset) {
   const bead = .014;
@@ -593,8 +603,8 @@ kitchenDaylight.shadow.radius = 3;
 scene.add(kitchenDaylight, kitchenDaylight.target);
 
 // A broad bounce from the bright side of the kitchen reveals the ribs and the sill.
-const kitchenBounce = new THREE.SpotLight('#fff2df', 5.4, 4.8, 1.12, .97, 2);
-kitchenBounce.position.set(kitchenWindowCenter - 1.26, 1.93, sideWallEnd - .95);
+const kitchenBounce = new THREE.SpotLight('#fff3e4', 6.5, 4.8, 1.12, .97, 2);
+kitchenBounce.position.set(kitchenWindowCenter - 1.10, 2.05, sideWallEnd - 1.28);
 kitchenBounce.target.position.set(kitchenWindowCenter + .05, .65, sideWallEnd - .015);
 kitchenBounce.castShadow = true;
 kitchenBounce.shadow.mapSize.set(1536, 1536);
@@ -738,6 +748,20 @@ function select(id, animate, focus) {
   activeView = id;
   kitchenGarden.visible = id === 'kitchen';
   kitchenFill.visible = id === 'kitchen';
+  if (id === 'kitchen' && !kitchenReflectionReady) {
+    const visibleMeasures = measures.filter(item => item.line.visible);
+    for (const item of visibleMeasures) item.line.visible = false;
+    kitchenFrame.visible = false;
+    try {
+      kitchenReflectionCamera.update(renderer, scene);
+      paneGlass.envMap = kitchenReflection.texture;
+      paneGlass.needsUpdate = true;
+      kitchenReflectionReady = true;
+    } finally {
+      kitchenFrame.visible = true;
+      for (const item of visibleMeasures) item.line.visible = true;
+    }
+  }
   if (!focus) markDimension();
   const view = views[id];
   const lookAt = focus ? focus.center.toArray() : view.target;
