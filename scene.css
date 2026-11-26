@@ -13,3 +13,5 @@ button[aria-pressed=true]{background:#b6dae2;color:#101d23}button:focus-visible{
 
 #dimension-list button{width:100%;text-align:left;min-height:44px}
 #dimension-list button[aria-pressed=true]{background:#ffe08a;color:#272118}
+
+@media(max-width:650px){.wall-overview{font-size:11px;padding:3px 4px}}

@@ -295,8 +295,11 @@ measure([innerRight, 0, sideEnd], [innerRight, sideHeight, sideEnd], 'Высот
 
 const dimensionList = document.querySelector('#dimension-list');
 let selectedDimension;
-function listDimension(name, value, start, end, view) {
+function listDimension(name, value, start, end, view, overview = null) {
   const item = measure(start, end, value, true, true);
+  item.overview = overview !== null;
+  item.labelOffset = overview === null ? 0 : (overview % 2 ? 15 : -15);
+  if (item.overview) item.tag.classList.add("wall-overview");
   const entry = document.createElement('li');
   const button = document.createElement('button');
   button.type = 'button';
@@ -315,9 +318,9 @@ for (const chain of [frontChain, sideChain]) {
     const [from, to] = chain.edges_px.slice(index, index + 2);
     const value = formatted(chain.segments_mm[index]);
     const point = px => chain.axis === 'x'
-      ? [planX(px), .35, thickness / 2]
+      ? [planX(px), .98, thickness / 2]
       : [innerRight, .35, planY(px)];
-    listDimension(name, value, point(from), point(to), 'inside');
+    listDimension(name, value, point(from), point(to), 'inside', chain === frontChain ? index : null);
   }
 }
 
@@ -339,13 +342,14 @@ if (meetingMode) {
 
 const doorX = (door.left + door.right) / 2;
 const views = {
-  inside: { position: [doorX, 1.58, 3.2], target: [3.15, 1.34, 0] },
+  inside: { position: [doorX, 1.58, 3.2], target: [innerRight / 2, 1.24, 0] },
   threshold: { position: [doorX, 1.58, .92], target: [3.45, 1.24, -.19] },
   kitchen: { position: [doorX, 1.58, 3.85], target: [4.3, 1.19, sideWallEnd] },
   outside: { position: [doorX, 1.58, -2.22], target: [3.6, 1.34, 0] }
 };
 const target = new THREE.Vector3();
 let flight;
+let activeView;
 let yawOffset = 0;
 let pitchOffset = 0;
 let showOpenings = false;
@@ -362,7 +366,27 @@ function markDimension(item) {
     item.line.material.color.set('#ffe08a');
   }
 }
+function frameZoom(view, lookAt, points) {
+  const framing = new THREE.PerspectiveCamera(camera.fov, camera.aspect, camera.near, camera.far);
+  framing.position.set(...view.position);
+  framing.lookAt(...lookAt);
+  framing.updateMatrixWorld();
+  const extent = Math.max(...points.map(point => {
+    const projected = point.clone().project(framing);
+    return Math.max(Math.abs(projected.x), Math.abs(projected.y));
+  }));
+  return Math.min(1, .82 / extent);
+}
+function updateViewZoom() {
+  const view = views[activeView];
+  const points = selectedDimension?.ends ?? (activeView === 'inside'
+    ? [new THREE.Vector3(0, .98, thickness / 2), new THREE.Vector3(innerRight, .98, thickness / 2)]
+    : null);
+  camera.zoom = points ? frameZoom(view, selectedDimension?.center.toArray() ?? view.target, points) : 1;
+  camera.updateProjectionMatrix();
+}
 function select(id, animate, focus) {
+  activeView = id;
   if (!focus) markDimension();
   const view = views[id];
   const lookAt = focus ? focus.center.toArray() : view.target;
@@ -371,19 +395,7 @@ function select(id, animate, focus) {
   }
   yawOffset = pitchOffset = 0;
   const end = new THREE.Vector3(...view.position);
-  camera.zoom = 1;
-  if (focus) {
-    const framing = new THREE.PerspectiveCamera(camera.fov, camera.aspect, camera.near, camera.far);
-    framing.position.copy(end);
-    framing.lookAt(...lookAt);
-    framing.updateMatrixWorld();
-    const extent = Math.max(...focus.ends.map(point => {
-      const projected = point.clone().project(framing);
-      return Math.max(Math.abs(projected.x), Math.abs(projected.y));
-    }));
-    camera.zoom = Math.min(1, .82 / extent);
-  }
-  camera.updateProjectionMatrix();
+  updateViewZoom();
   if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const destination = new THREE.PerspectiveCamera();
     destination.position.copy(end);
@@ -421,12 +433,15 @@ canvas.addEventListener('pointermove', event => {
 canvas.addEventListener('lostpointercapture', () => { drag = undefined; });
 function resize() {
   camera.aspect = viewport.clientWidth / viewport.clientHeight;
-  camera.updateProjectionMatrix();
+  if (activeView) updateViewZoom();
+  else camera.updateProjectionMatrix();
   renderer.setSize(viewport.clientWidth, viewport.clientHeight);
 }
 window.addEventListener('resize', resize);
 resize();
 select('inside', false);
+
+const layoutMeasures = [...measures.filter(item => item.overview), ...measures.filter(item => !item.overview)];
 
 function render(now) {
   if (flight) {
@@ -447,12 +462,13 @@ function render(now) {
   camera.updateMatrixWorld();
   const occupied = [controls.getBoundingClientRect(), heading.getBoundingClientRect()];
   if (showOpenings) occupied.push(dimensionList.getBoundingClientRect());
-  for (const measure of measures) {
+  for (const measure of layoutMeasures) {
+    const overview = measure.overview && activeView === 'inside' && !flight;
     const p = measure.center.clone().project(camera);
     const active = !selectedDimension || measure === selectedDimension;
-    let visible = active && (!measure.openings || showOpenings) && p.z > -1 && p.z < 1 && Math.abs(p.x) < .90 && Math.abs(p.y) < .85;
+    let visible = active && (!measure.openings || showOpenings || overview) && p.z > -1 && p.z < 1 && Math.abs(p.x) < .90 && Math.abs(p.y) < .85;
     measure.tag.style.left = (p.x + 1) * 50 + '%';
-    measure.tag.style.top = (1 - p.y) * 50 + '%';
+    measure.tag.style.top = `calc(${(1 - p.y) * 50}% + ${measure.labelOffset ?? 0}px)`;
     measure.tag.hidden = !visible;
     if (visible) {
       const bounds = measure.tag.getBoundingClientRect();
@@ -460,7 +476,7 @@ function render(now) {
         && !occupied.some(rect => overlaps(bounds, rect));
       if (visible) occupied.push(bounds);
     }
-    measure.line.visible = measure.chain ? showOpenings && active : visible;
+    measure.line.visible = measure.chain ? active && (showOpenings || overview) : visible;
     measure.tag.hidden = !visible;
   }
   renderer.render(scene, camera);
