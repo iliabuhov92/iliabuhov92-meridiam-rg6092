@@ -590,6 +590,11 @@ kitchenBounce.shadow.bias = -.00015;
 kitchenBounce.shadow.normalBias = .003;
 kitchenBounce.shadow.radius = 3;
 scene.add(kitchenBounce, kitchenBounce.target);
+
+// Diffuse fill in the kitchen view approximates light bounced by the white walls.
+const kitchenFill = new THREE.HemisphereLight('#eef4ff', '#e0dbd0', .38);
+kitchenFill.visible = false;
+scene.add(kitchenFill);
 scene.add(sunlight, sunlight.target);
 
 const measures = [];
@@ -718,6 +723,7 @@ function updateViewZoom() {
 function select(id, animate, focus) {
   activeView = id;
   kitchenGarden.visible = id === 'kitchen';
+  kitchenFill.visible = id === 'kitchen';
   if (!focus) markDimension();
   const view = views[id];
   const lookAt = focus ? focus.center.toArray() : view.target;
