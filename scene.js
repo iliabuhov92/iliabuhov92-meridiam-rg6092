@@ -325,41 +325,69 @@ kitchenFrame.position.set(kitchenWindow.left, kitchenSill, sideWallEnd + .102);
 scene.add(kitchenFrame);
 
 const windowFinish = new THREE.MeshStandardMaterial({
-  color: '#42484a', roughness: .39, envMap: reflections.texture, envMapIntensity: .23
+  color: '#404547', roughness: .35, envMap: reflections.texture, envMapIntensity: .26
 });
 const sashFinish = windowFinish.clone();
-sashFinish.color.set('#484d4f');
-const beadFinish = surface('#3b4143', .44);
-const windowSeal = surface('#202426', .88);
+sashFinish.color.set('#44494b');
+sashFinish.roughness = .4;
+const beadFinish = surface('#42484a', .43);
+const windowSeal = surface('#232627', .85);
 const handleFinish = new THREE.MeshStandardMaterial({
-  color: '#8b9090', metalness: .52, roughness: .37,
-  envMap: reflections.texture, envMapIntensity: .42
+  color: '#a9aca9', metalness: .48, roughness: .34,
+  envMap: reflections.texture, envMapIntensity: .52
 });
 
-function profileRing(left, bottom, width, height, face, depth, z, material, radius = .001) {
-  for (const x of [left + face / 2, left + width - face / 2]) {
-    kitchenFrame.add(beveledBox(face, height, depth, radius, x, bottom + height / 2, z, material));
+// Sweep the visible profile around a rectangle, with mitred corners.
+function profileRing(left, bottom, width, height, section, material) {
+  const vertices = [];
+  const triangles = [];
+  const corners = [[0, 0, 1, 1], [width, 0, -1, 1],
+    [width, height, -1, -1], [0, height, 1, -1]];
+  for (let side = 0; side < corners.length; side++) {
+    const start = vertices.length / 3;
+    const ends = [corners[side], corners[(side + 1) % corners.length]];
+    for (const [inset, z] of section) {
+      for (const [x, y, dx, dy] of ends) {
+        vertices.push(left + x + inset * dx, bottom + y + inset * dy, z);
+      }
+    }
+    for (let row = 0; row < section.length - 1; row++) {
+      const i = start + row * 2;
+      triangles.push(i, i + 2, i + 1, i + 1, i + 2, i + 3);
+    }
   }
-  for (const y of [bottom + face / 2, bottom + height - face / 2]) {
-    kitchenFrame.add(beveledBox(width - 2 * face, face, depth, radius, left + width / 2, y, z, material));
-  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setIndex(triangles);
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.castShadow = mesh.receiveShadow = true;
+  kitchenFrame.add(mesh);
 }
 
 const kitchenWindowHeight = kitchenWindow.height;
-const outerFace = .058;
-const mullionFace = .057;
-profileRing(0, 0, kitchenWindowWidth, kitchenWindowHeight, outerFace, .070, 0, windowFinish, .0016);
-kitchenFrame.add(beveledBox(mullionFace, kitchenWindowHeight - 2 * outerFace, .067, .0016,
-  kitchenWindowWidth / 2, kitchenWindowHeight / 2, .0015, windowFinish));
+const outerFace = .043;
+const mullionFace = .066;
+profileRing(0, 0, kitchenWindowWidth, kitchenWindowHeight, [
+  [0, .035], [0, -.027], [.001, -.032], [.003, -.035],
+  [.033, -.035], [.037, -.034], [.043, -.026], [.043, .035], [0, .035]
+], windowFinish);
+kitchenFrame.add(beveledBox(mullionFace, kitchenWindowHeight - 2 * outerFace, .070, .0025,
+  kitchenWindowWidth / 2, kitchenWindowHeight / 2, .003, windowFinish));
 
 const paneWidth = kitchenWindowWidth / 2 - outerFace - mullionFace / 2;
 const paneHeight = kitchenWindowHeight - outerFace * 2;
 const sashLeft = kitchenWindowWidth / 2 + mullionFace / 2;
 const sashGap = .004;
-const sashFace = .034;
-profileRing(sashLeft, outerFace, paneWidth, paneHeight, .008, .014, -.018, windowSeal);
+const sashFace = .036;
+profileRing(sashLeft, outerFace, paneWidth, paneHeight, [
+  [0, -.016], [0, -.025], [.006, -.025], [.008, -.020], [.008, -.016], [0, -.016]
+], windowSeal);
 profileRing(sashLeft + sashGap, outerFace + sashGap, paneWidth - 2 * sashGap,
-  paneHeight - 2 * sashGap, sashFace, .058, -.016, sashFinish, .0018);
+  paneHeight - 2 * sashGap, [
+    [0, .012], [0, -.034], [.001, -.042], [.003, -.047], [.007, -.049],
+    [.028, -.049], [.032, -.047], [.036, -.040], [.036, .012], [0, .012]
+  ], sashFinish);
 
 const paneGlass = glass.clone();
 paneGlass.roughness = .055;
@@ -367,27 +395,54 @@ paneGlass.thickness = .004;
 paneGlass.envMapIntensity = .68;
 
 function kitchenPane(left, bottom, w, h, inset) {
-  const bead = .017;
+  const bead = .014;
   const seal = .003;
   const border = bead + seal;
-  profileRing(left, bottom, w, h, bead, .025, inset, beadFinish, .0015);
-  profileRing(left + bead, bottom + bead, w - 2 * bead, h - 2 * bead,
-    seal, .009, inset + .009, windowSeal, .0007);
+  profileRing(left, bottom, w, h, [
+    [0, inset + .016], [0, inset - .014], [.002, inset - .016],
+    [.008, inset - .013], [bead, inset - .006],
+    [bead, inset + .016], [0, inset + .016]
+  ], beadFinish);
+  profileRing(left + bead, bottom + bead, w - 2 * bead, h - 2 * bead, [
+    [0, inset + .01], [0, inset - .006], [.001, inset - .0065],
+    [seal, inset - .002], [seal, inset + .01], [0, inset + .01]
+  ], windowSeal);
   const pane = box(w - 2 * border, h - 2 * border, .006,
-    left + w / 2, bottom + h / 2, inset + .012, paneGlass);
+    left + w / 2, bottom + h / 2, inset + .001, paneGlass);
   pane.castShadow = pane.receiveShadow = false;
   kitchenFrame.add(pane);
 }
-kitchenPane(outerFace, outerFace, paneWidth, paneHeight, .001);
+kitchenPane(outerFace, outerFace, paneWidth, paneHeight, -.010);
 const sashInset = sashGap + sashFace;
 kitchenPane(sashLeft + sashInset, outerFace + sashInset,
-  paneWidth - 2 * sashInset, paneHeight - 2 * sashInset, -.014);
+  paneWidth - 2 * sashInset, paneHeight - 2 * sashInset, -.026);
 
+// Narrow rectangular rosette and a curved aluminium lever.
 const handleX = sashLeft + sashGap + sashFace / 2;
-const handleY = .655;
-kitchenFrame.add(beveledBox(.028, .064, .009, .003, handleX, handleY, -.0485, sashFinish));
-kitchenFrame.add(beveledBox(.018, .022, .035, .004, handleX, handleY, -.068, handleFinish));
-kitchenFrame.add(beveledBox(.016, .098, .020, .0045, handleX, handleY - .043, -.081, handleFinish));
+const handleY = .685;
+kitchenFrame.add(beveledBox(.029, .064, .010, .003, handleX, handleY, -.053, sashFinish));
+const handleOutline = new THREE.Shape();
+handleOutline.moveTo(.053, .010);
+handleOutline.bezierCurveTo(.069, .013, .088, .015, .094, .003);
+handleOutline.bezierCurveTo(.100, -.017, .093, -.060, .101, -.101);
+handleOutline.bezierCurveTo(.102, -.112, .090, -.116, .085, -.105);
+handleOutline.bezierCurveTo(.076, -.070, .082, -.032, .076, -.019);
+handleOutline.bezierCurveTo(.071, -.012, .060, -.012, .053, -.012);
+handleOutline.closePath();
+const handleGeometry = new THREE.ExtrudeGeometry(handleOutline, {
+  depth: .014, bevelSize: .0028, bevelThickness: .0028, bevelSegments: 3, curveSegments: 12
+});
+const handle = new THREE.Mesh(handleGeometry, handleFinish);
+handleGeometry.translate(0, 0, -.007);
+handle.rotation.y = Math.PI / 2;
+handle.position.set(handleX, handleY, 0);
+handle.castShadow = handle.receiveShadow = true;
+kitchenFrame.add(handle);
+
+const hingeX = kitchenWindowWidth - outerFace - .004;
+for (const y of [.151, kitchenWindowHeight - .151]) {
+  kitchenFrame.add(beveledBox(.018, .062, .013, .003, hingeX, y, -.041, sashFinish));
+}
 
 const sillMaterial = surface('#e0e1db', .43);
 beveledBox(kitchenWindowWidth + .11, .027, .201, .0025,
