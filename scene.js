@@ -463,16 +463,28 @@ const skyFill = new THREE.DirectionalLight('#dcecff', .42);
 skyFill.position.set(-1, 3.2, -2.8);
 skyFill.target.position.set(2.8, .7, 2.7);
 scene.add(skyFill, skyFill.target);
-const kitchenDaylight = new THREE.DirectionalLight('#edf2ff', 1.38);
-const windowCenter = (kitchenWindow.left + kitchenWindow.right) / 2;
-kitchenDaylight.position.set(windowCenter + .95, 5.2, sideWallEnd + 4);
-kitchenDaylight.target.position.set(windowCenter - .45, .10, sideWallEnd - 1.35);
+const kitchenDaylight = new THREE.DirectionalLight('#e9f1ff', 1.48);
+kitchenDaylight.position.set(kitchenWindowCenter + .76, 4.25, sideWallEnd + 4);
+kitchenDaylight.target.position.set(kitchenWindowCenter - .38, .24, sideWallEnd - 1.35);
 kitchenDaylight.castShadow = true;
-kitchenDaylight.shadow.mapSize.set(768, 768);
-Object.assign(kitchenDaylight.shadow.camera, { left: -3.2, right: 3.2, top: 3.1, bottom: -3.1, near: .1, far: 18 });
-kitchenDaylight.shadow.normalBias = .012;
-kitchenDaylight.shadow.radius = 3.6;
+kitchenDaylight.shadow.mapSize.set(1024, 1024);
+Object.assign(kitchenDaylight.shadow.camera, { left: -2.6, right: 2.6, top: 2.7, bottom: -2.7, near: .1, far: 15 });
+kitchenDaylight.shadow.normalBias = .005;
+kitchenDaylight.shadow.radius = 3;
 scene.add(kitchenDaylight, kitchenDaylight.target);
+
+// A broad bounce from the bright side of the kitchen reveals the ribs and the sill.
+const kitchenBounce = new THREE.SpotLight('#fff3e5', 9, 4.3, 1.02, .93, 2);
+kitchenBounce.position.set(kitchenWindowCenter - 1.26, 1.93, sideWallEnd - .95);
+kitchenBounce.target.position.set(kitchenWindowCenter + .05, .65, sideWallEnd - .015);
+kitchenBounce.castShadow = true;
+kitchenBounce.shadow.mapSize.set(1536, 1536);
+kitchenBounce.shadow.camera.near = .15;
+kitchenBounce.shadow.camera.far = 4.3;
+kitchenBounce.shadow.bias = -.00015;
+kitchenBounce.shadow.normalBias = .003;
+kitchenBounce.shadow.radius = 3;
+scene.add(kitchenBounce, kitchenBounce.target);
 scene.add(sunlight, sunlight.target);
 
 const measures = [];
