@@ -1,0 +1,277 @@
+import * as THREE from 'three';
+
+const viewport = document.querySelector('#viewport');
+const feedback = document.querySelector('#feedback');
+const response = await fetch('./PASSPORT.json');
+if (!response.ok) throw new Error('Passport unavailable');
+const passport = await response.json();
+const geometry = passport.geometry;
+const height = geometry.proposed_vertical_assumptions_mm.clear_ceiling_height / 1000;
+const xAxis = geometry.dimension_axes.x;
+const millimetresPerPixel = xAxis.span_mm / (xAxis.endpoints_px[1] - xAxis.endpoints_px[0]);
+const planX = px => (px - 566) * millimetresPerPixel / 1000;
+const width = xAxis.chain_mm[1] / 1000;
+const roomDepth = (366 - 242) * geometry.dimension_axes.y.span_mm / (569 - 143) / 1000;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#c8dae1');
+scene.fog = new THREE.Fog('#c8dae1', 19, 45);
+const camera = new THREE.PerspectiveCamera(62, 1, .025, 50);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+viewport.append(renderer.domElement);
+
+function surface(color, roughness = .9) {
+  return new THREE.MeshStandardMaterial({ color, roughness });
+}
+
+function masonry() {
+  const tile = document.createElement('canvas');
+  tile.width = 512;
+  tile.height = 256;
+  const ctx = tile.getContext('2d');
+  ctx.fillStyle = '#aaa99d';
+  ctx.fillRect(0, 0, 512, 256);
+  const colors = ['#e1ded2', '#d5d2c6', '#e9e6db', '#dcd8cd'];
+  for (let row = 0; row < 8; row++) {
+    for (let column = -1; column < 4; column++) {
+      ctx.fillStyle = colors[(row * 3 + column + 4) % colors.length];
+      ctx.fillRect(column * 128 + (row % 2) * 64 + 2, row * 32 + 2, 124, 28);
+    }
+  }
+  const texture = new THREE.CanvasTexture(tile);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
+const brick = masonry();
+const plaster = surface('#dadad3');
+const screed = surface('#888982');
+const concrete = surface('#b5b5ad');
+const frame = surface('#30383b', .63);
+const glass = new THREE.MeshPhysicalMaterial({
+  color: '#c8e4e8', transparent: true, opacity: .17, roughness: .12, depthWrite: false
+});
+function box(w, h, d, x, y, z, material) {
+  const object = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  object.position.set(x, y, z);
+  object.castShadow = material !== glass;
+  object.receiveShadow = material !== glass;
+  scene.add(object);
+  return object;
+}
+function wallMaterial(span, rise) {
+  const map = brick.clone();
+  map.repeat.set(span / 1.04, rise / .56);
+  const exterior = new THREE.MeshStandardMaterial({ map, roughness: .92 });
+  return [plaster, plaster, plaster, plaster, plaster, exterior];
+}
+const thickness = .28;
+const patioDepth = passport.zones.find(zone => zone.name === 'Терраса').dimensions_mm.deck_segments[1] / 1000;
+const opening = id => geometry.opening_register.find(item => item.id === id);
+function frontOpening(id) {
+  const item = opening(id);
+  const center = planX((item.plan_edges_px[0] + item.plan_edges_px[1]) / 2);
+  const w = item.visual_width_mm / 1000;
+  return { id, left: center - w / 2, right: center + w / 2, height: item.visual_height_mm / 1000 };
+}
+const windowBlock = frontOpening('WIN-03');
+const door = frontOpening('DOOR-01');
+
+box(width, .16, roomDepth, width / 2, -.08, roomDepth / 2, screed);
+box(width, .16, patioDepth, width / 2, -.08, -patioDepth / 2, concrete);
+box(width, .15, roomDepth, width / 2, height + .075, roomDepth / 2, plaster);
+box(40, .15, 40, width / 2, -.43, 0, surface('#748270'));
+box(.16, height, roomDepth, -.08, height / 2, roomDepth / 2, plaster);
+// The cut toward the kitchen stays open in this fragment.
+function frontWall(left, right, bottom, top) {
+  const w = right - left;
+  const h = top - bottom;
+  box(w, h, thickness, (left + right) / 2, (bottom + top) / 2, 0, wallMaterial(w, h));
+}
+frontWall(0, windowBlock.left, 0, height);
+frontWall(windowBlock.right, door.left, 0, height);
+frontWall(door.right, width, 0, height);
+
+function frameBlock(span, rise, group, paneDetails = true) {
+  const border = .065;
+  function part(w, h, x, y, material, depth = .065, z = 0) {
+    const mesh = box(w, h, depth, x, y, z, material);
+    group.add(mesh);
+  }
+  part(border, rise, border / 2, rise / 2, frame);
+  part(border, rise, span - border / 2, rise / 2, frame);
+  part(span, border, span / 2, rise - border / 2, frame);
+  part(span, border, span / 2, border / 2, frame);
+  part(span - border * 2, rise - border * 2, span / 2, rise / 2, glass, .018);
+  if (paneDetails) part(.038, rise - border * 2, span / 2, rise / 2, frame);
+}
+for (const block of [windowBlock, door]) {
+  frontWall(block.left, block.right, block.height, height);
+  const group = new THREE.Group();
+  group.position.x = block.left;
+  scene.add(group);
+  if (block === door) {
+    const span = block.right - block.left;
+    box(.07, block.height, .16, block.left + .035, block.height / 2, 0, frame);
+    box(.07, block.height, .16, block.right - .035, block.height / 2, 0, frame);
+    box(span, .07, .16, (block.left + block.right) / 2, block.height - .035, 0, frame);
+    // Hold the glazed leaf open along the exterior, clear of the walking axis.
+    const leaf = new THREE.Group();
+    leaf.position.set(block.left + .08, 0, -.16);
+    leaf.rotation.y = Math.PI / 2;
+    group.position.x = 0;
+    group.add(leaf);
+    frameBlock(span - .16, block.height - .08, leaf, false);
+  } else {
+    frameBlock(block.right - block.left, block.height, group);
+  }
+}
+
+const side = opening('WIN-04');
+const sideCenter = ((side.plan_edges_px[0] + side.plan_edges_px[1]) / 2 - 242) * 13.17 / 426;
+const sideStart = sideCenter - side.visual_width_mm / 2000;
+const sideEnd = sideCenter + side.visual_width_mm / 2000;
+const sideHeight = side.visual_height_mm / 1000;
+for (const [start,end,bottom,top] of [[0,sideStart,0,height],[sideEnd,roomDepth,0,height],[sideStart,sideEnd,sideHeight,height]]) {
+  box(thickness, top - bottom, end - start, width, (bottom + top) / 2, (start + end) / 2, plaster);
+}
+const sideFrame = new THREE.Group();
+sideFrame.position.set(width, 0, sideEnd);
+sideFrame.rotation.y = Math.PI / 2;
+scene.add(sideFrame);
+frameBlock(sideEnd - sideStart, sideHeight, sideFrame);
+
+scene.add(new THREE.HemisphereLight('#e8f2ff', '#b1a791', 2.15));
+const sunlight = new THREE.DirectionalLight('#fff0d8', 2.65);
+sunlight.position.set(4.8, 7, -5);
+sunlight.target.position.set(3, 0, 1);
+sunlight.castShadow = true;
+sunlight.shadow.mapSize.set(1024, 1024);
+Object.assign(sunlight.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, far: 24 });
+sunlight.shadow.normalBias = .025;
+scene.add(sunlight, sunlight.target);
+
+const measures = [];
+function measure(start, end, label, openings = false) {
+  const a = new THREE.Vector3(...start);
+  const b = new THREE.Vector3(...end);
+  const tick = start[1] === end[1] ? new THREE.Vector3(0, .06, 0) : new THREE.Vector3(.06, 0, 0);
+  const points = [a, b, a.clone().sub(tick), a.clone().add(tick), b.clone().sub(tick), b.clone().add(tick)];
+  const line = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: '#62d9ed', depthTest: false }));
+  line.renderOrder = 10;
+  scene.add(line);
+  const tag = document.createElement('span');
+  tag.className = 'measure';
+  tag.textContent = label;
+  viewport.append(tag);
+  measures.push({ line, tag, openings, center: a.clone().lerp(b, .5) });
+}
+const formatted = mm => '≈ ' + new Intl.NumberFormat('ru', { maximumFractionDigits: 2 }).format(mm / 1000) + ' м';
+measure([.23, 0, .16], [.23, height, .16], 'Высота · ' + formatted(height * 1000));
+measure([0, .08, 1.72], [width - thickness / 2, .08, 1.72],
+  'Между стенами · ' + formatted(Math.round((width - thickness / 2) * 20) * 50));
+for (const block of [windowBlock, door]) {
+  const item = opening(block.id);
+  measure([block.left, block.height, 0], [block.right, block.height, 0], 'Ширина блока · ' + formatted(item.visual_width_mm), true);
+  measure([block.right, 0, 0], [block.right, block.height, 0], 'Высота блока · ' + formatted(item.visual_height_mm), true);
+}
+
+measure([width, 0, sideStart], [width, 0, sideEnd], 'Ширина блока · ' + formatted(side.visual_width_mm), true);
+measure([width, 0, sideEnd], [width, sideHeight, sideEnd], 'Высота блока · ' + formatted(side.visual_height_mm), true);
+
+const doorX = (door.left + door.right) / 2;
+const views = {
+  inside: { position: [doorX, 1.58, 3.2], target: [3.15, 1.34, 0] },
+  threshold: { position: [doorX, 1.58, 0], target: [3.3, 1.34, -2] },
+  outside: { position: [doorX, 1.58, -2.22], target: [3.6, 1.34, 0] }
+};
+const target = new THREE.Vector3();
+let flight;
+let yawOffset = 0;
+let pitchOffset = 0;
+let showOpenings = false;
+let drag;
+
+function select(id, animate) {
+  const view = views[id];
+  for (const key of Object.keys(views)) {
+    document.querySelector('#' + key).setAttribute('aria-pressed', String(key === id));
+  }
+  yawOffset = pitchOffset = 0;
+  const end = new THREE.Vector3(...view.position);
+  if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const destination = new THREE.PerspectiveCamera();
+    destination.position.copy(end);
+    destination.lookAt(...view.target);
+    flight = { start: camera.position.clone(), end, time: performance.now(),
+      rotationStart: camera.quaternion.clone(), rotationEnd: destination.quaternion.clone(),
+      target: new THREE.Vector3(...view.target) };
+  } else {
+    flight = undefined;
+    camera.position.copy(end);
+    target.set(...view.target);
+  }
+}
+for (const key of Object.keys(views)) document.querySelector('#' + key).onclick = () => select(key, true);
+const openingButton = document.querySelector('#openings');
+openingButton.hidden = new URLSearchParams(location.search).get('mode') !== 'meeting';
+openingButton.onclick = event => {
+  showOpenings = !showOpenings;
+  event.currentTarget.setAttribute('aria-pressed', String(showOpenings));
+};
+const canvas = renderer.domElement;
+canvas.addEventListener('pointerdown', event => {
+  drag = { x: event.clientX, y: event.clientY };
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove', event => {
+  if (!drag) return;
+  yawOffset = THREE.MathUtils.clamp(yawOffset + (event.clientX - drag.x) * .003, -1, 1);
+  pitchOffset = THREE.MathUtils.clamp(pitchOffset + (event.clientY - drag.y) * .003, -.48, .48);
+  drag = { x: event.clientX, y: event.clientY };
+});
+canvas.addEventListener('lostpointercapture', () => { drag = undefined; });
+function resize() {
+  camera.aspect = viewport.clientWidth / viewport.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+}
+window.addEventListener('resize', resize);
+resize();
+select('inside', false);
+
+function render(now) {
+  if (flight) {
+    const t = Math.min(1, (now - flight.time) / 1300);
+    const eased = t * t * (3 - 2 * t);
+    camera.position.lerpVectors(flight.start, flight.end, eased);
+    camera.quaternion.slerpQuaternions(flight.rotationStart, flight.rotationEnd, eased);
+    if (t === 1) {
+      target.copy(flight.target);
+      flight = undefined;
+    }
+  }
+  if (!flight) {
+    camera.lookAt(target);
+    camera.rotateY(yawOffset);
+    camera.rotateX(pitchOffset);
+  }
+  camera.updateMatrixWorld();
+  for (const measure of measures) {
+    const p = measure.center.clone().project(camera);
+    const visible = (!measure.openings || showOpenings) && p.z > -1 && p.z < 1 && Math.abs(p.x) < .90 && Math.abs(p.y) < .85;
+    measure.line.visible = visible;
+    measure.tag.hidden = !visible;
+    measure.tag.style.left = (p.x + 1) * 50 + '%';
+    measure.tag.style.top = (1 - p.y) * 50 + '%';
+  }
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(render);
+feedback.dataset.ready = 'true';
+feedback.textContent = '';

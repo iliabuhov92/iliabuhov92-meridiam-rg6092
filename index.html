@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>МЕРИДИАМ — Rg6092</title><link rel="stylesheet" href="scene.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module" src="scene.js"></script></head>
+<body><main id="viewport" aria-label="Трёхмерный вид гостиной и террасы"></main>
+<header><strong>МЕРИДИАМ</strong><span>Rg6092 · Гостиная и терраса</span></header>
+<nav aria-label="Ракурс и размеры">
+<button id="inside" type="button" aria-pressed="true">Гостиная</button><button id="threshold" type="button" aria-pressed="false">У двери</button><button id="outside" type="button" aria-pressed="false">Терраса</button>
+<button id="openings" type="button" aria-pressed="false">Размеры проёмов</button>
+</nav><p id="feedback" role="status">Загрузка сцены…</p>
+<script>window.addEventListener('error', () => {const status = document.querySelector('#feedback'); if (status.dataset.ready !== 'true') status.textContent = 'Сцена не загрузилась. Проверьте доступ к интернету и WebGL.';}, true);</script>
+</body></html>

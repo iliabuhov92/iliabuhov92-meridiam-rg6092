@@ -1,0 +1,962 @@
+{
+  "schema_version": "1.0",
+  "project_id": "meridiam-pilot-house",
+  "version": "0.8.0",
+  "status": "PROPOSED",
+  "purpose": "Пилот MERIDIAM Production System. Частный дом Rg6092 для будущего небольшого посёлка и презентации заказчикам.",
+  "audience": "Потенциальные заказчики студии МЕРИДИАМ, в том числе компании, продающие дома.",
+  "concept": {
+    "status": "APPROVED",
+    "description": "Одна сцена, сокращённый показ на сайте и полный показ на встрече."
+  },
+  "references": [
+    {
+      "type": "catalog",
+      "project": "Rg6092",
+      "url": "https://ruplans.ru/proekti/proekti_6092.html"
+    },
+    {
+      "type": "floor_plan_preview",
+      "url": "https://ruplans.ru/cms_files/98/184/6092/etag1small.jpg"
+    },
+    {
+      "type": "dimensioned_floor_plan",
+      "url": "https://ruplans.ru/cms_files/98/184/6092/etag1.jpg"
+    },
+    {
+      "type": "elevation_render",
+      "url": "https://ruplans.ru/cms_files/98/184/6092/fasad1.jpg"
+    },
+    {
+      "type": "elevation_render",
+      "url": "https://ruplans.ru/cms_files/98/184/6092/fasad2.jpg"
+    },
+    {
+      "type": "elevation_render",
+      "url": "https://ruplans.ru/cms_files/98/184/6092/fasad3.jpg"
+    },
+    {
+      "type": "elevation_render",
+      "url": "https://ruplans.ru/cms_files/98/184/6092/fasad4.jpg"
+    }
+  ],
+  "geometry": {
+    "source": "https://ruplans.ru/proekti/proekti_6092.html",
+    "catalog_dimensions_mm": [
+      14170,
+      13170
+    ],
+    "rounded_catalog_dimensions_mm": [
+      14200,
+      13200
+    ],
+    "catalog_height_mm": 6700,
+    "floors": 1,
+    "catalog_total_area_m2": 116.6,
+    "catalog_living_area_m2": 68.6,
+    "catalog_room_area_sum_m2": 117.64,
+    "dimension_axes": {
+      "x": {
+        "endpoints_px": [
+          315,
+          774
+        ],
+        "span_mm": 14170,
+        "chain_mm": [
+          7770,
+          6400
+        ],
+        "opposite_chain_mm": [
+          5120,
+          9050
+        ]
+      },
+      "y": {
+        "endpoints_px": [
+          143,
+          569
+        ],
+        "span_mm": 13170,
+        "chain_mm": [
+          2500,
+          8920,
+          1750
+        ]
+      }
+    },
+    "ceiling_height_mm": null,
+    "verification": "Масштаб проверен по размерным цепочкам осей плана. Контрольные размеры интерьера оценены по растровому изображению. Расхождение каталог/план локализовано в площади бойлерной; 116,64 м² округляется до 116,6 м². Высоты и полный обмер проёмов открыты.",
+    "layout": "Оригинальная планировка без зеркалирования",
+    "plan_room_area_sum_m2": 116.64,
+    "opening_control_samples": [
+      {
+        "zone": "ROOM-04",
+        "element": "Дверной блок на террасу",
+        "axis": "x",
+        "edges_px": [
+          672,
+          730
+        ],
+        "width_mm": 1800,
+        "height_mm": null,
+        "approximate": true,
+        "superseded_by": "opening_register"
+      },
+      {
+        "zone": "ROOM-04",
+        "element": "Витраж со стороны террасы",
+        "axis": "x",
+        "edges_px": [
+          583,
+          651
+        ],
+        "width_mm": 2100,
+        "height_mm": null,
+        "approximate": true,
+        "superseded_by": "opening_register"
+      },
+      {
+        "zone": "ROOM-04",
+        "element": "Боковое окно",
+        "axis": "y",
+        "edges_px": [
+          295,
+          360
+        ],
+        "width_mm": 2000,
+        "height_mm": null,
+        "approximate": true,
+        "superseded_by": "opening_register"
+      },
+      {
+        "zone": "ROOM-01",
+        "element": "Входная дверь",
+        "axis": "x",
+        "edges_px": [
+          551,
+          585
+        ],
+        "width_mm": 1050,
+        "height_mm": null,
+        "approximate": true,
+        "superseded_by": "opening_register"
+      }
+    ],
+    "opening_register_status": "PROPOSED",
+    "opening_register": [
+      {
+        "id": "WIN-01",
+        "location": "Спальня 2",
+        "wall": "верх",
+        "plan_axis": "X",
+        "plan_edges_px": [
+          353,
+          421
+        ],
+        "visual_width_mm": 2100,
+        "visual_height_mm": 1800,
+        "facade_image": "fasad3.jpg",
+        "facade_edges_px": [
+          444,
+          535
+        ],
+        "approximate": true
+      },
+      {
+        "id": "WIN-02",
+        "location": "Спальня 1",
+        "wall": "верх",
+        "plan_axis": "X",
+        "plan_edges_px": [
+          460,
+          529
+        ],
+        "visual_width_mm": 2150,
+        "visual_height_mm": 1800,
+        "facade_image": "fasad3.jpg",
+        "facade_edges_px": [
+          444,
+          535
+        ],
+        "approximate": true
+      },
+      {
+        "id": "WIN-03",
+        "location": "Гостиная, витраж",
+        "wall": "терраса",
+        "plan_axis": "X",
+        "plan_edges_px": [
+          583,
+          651
+        ],
+        "visual_width_mm": 2100,
+        "visual_height_mm": 2300,
+        "facade_image": "fasad3.jpg",
+        "facade_edges_px": [
+          444,
+          559
+        ],
+        "approximate": true
+      },
+      {
+        "id": "DOOR-01",
+        "location": "Гостиная, дверной блок",
+        "wall": "терраса",
+        "plan_axis": "X",
+        "plan_edges_px": [
+          672,
+          730
+        ],
+        "visual_width_mm": 1800,
+        "visual_height_mm": 2300,
+        "facade_image": "fasad3.jpg",
+        "facade_edges_px": [
+          444,
+          559
+        ],
+        "approximate": true
+      },
+      {
+        "id": "WIN-04",
+        "location": "Гостиная, боковое окно",
+        "wall": "право",
+        "plan_axis": "Y",
+        "plan_edges_px": [
+          295,
+          360
+        ],
+        "visual_width_mm": 2000,
+        "visual_height_mm": 2300,
+        "facade_image": "fasad2.jpg",
+        "facade_edges_px": [
+          444,
+          559
+        ],
+        "approximate": true
+      },
+      {
+        "id": "WIN-05",
+        "location": "Кухня",
+        "wall": "низ",
+        "plan_axis": "X",
+        "plan_edges_px": [
+          682,
+          732
+        ],
+        "visual_width_mm": 1550,
+        "visual_height_mm": 1400,
+        "facade_image": "fasad1.jpg",
+        "facade_edges_px": [
+          444,
+          513
+        ],
+        "approximate": true
+      },
+      {
+        "id": "WIN-06",
+        "location": "Бойлерная",
+        "wall": "низ",
+        "plan_axis": "X",
+        "plan_edges_px": [
+          612,
+          641
+        ],
+        "visual_width_mm": 900,
+        "visual_height_mm": 2300,
+        "facade_image": "fasad1.jpg",
+        "facade_edges_px": [
+          444,
+          559
+        ],
+        "approximate": true
+      },
+      {
+        "id": "DOOR-02",
+        "location": "Прихожая, входная дверь",
+        "wall": "крыльцо",
+        "plan_axis": "X",
+        "plan_edges_px": [
+          551,
+          585
+        ],
+        "visual_width_mm": 1050,
+        "visual_height_mm": 2000,
+        "facade_image": "fasad1.jpg",
+        "facade_edges_px": [
+          456,
+          558
+        ],
+        "approximate": true
+      },
+      {
+        "id": "WIN-07",
+        "location": "Спальня 3",
+        "wall": "низ",
+        "plan_axis": "X",
+        "plan_edges_px": [
+          363,
+          441
+        ],
+        "visual_width_mm": 2400,
+        "visual_height_mm": 2300,
+        "facade_image": "fasad1.jpg",
+        "facade_edges_px": [
+          444,
+          559
+        ],
+        "approximate": true
+      },
+      {
+        "id": "WIN-08",
+        "location": "Ванная",
+        "wall": "лево",
+        "plan_axis": "Y",
+        "plan_edges_px": [
+          348,
+          376
+        ],
+        "visual_width_mm": 850,
+        "visual_height_mm": 2300,
+        "facade_image": "fasad4.jpg",
+        "facade_edges_px": [
+          444,
+          559
+        ],
+        "approximate": true
+      },
+      {
+        "id": "DOOR-03",
+        "location": "Холл ↔ спальня 2",
+        "wall": "перегородка",
+        "plan_axis": "X",
+        "plan_edges_px": [
+          409,
+          438
+        ],
+        "visual_width_mm": 900,
+        "visual_height_mm": null,
+        "facade_image": null,
+        "facade_edges_px": null,
+        "approximate": true
+      },
+      {
+        "id": "DOOR-04",
+        "location": "Холл ↔ спальня 1",
+        "wall": "перегородка",
+        "plan_axis": "X",
+        "plan_edges_px": [
+          443,
+          472
+        ],
+        "visual_width_mm": 900,
+        "visual_height_mm": null,
+        "facade_image": null,
+        "facade_edges_px": null,
+        "approximate": true
+      },
+      {
+        "id": "DOOR-05",
+        "location": "Холл ↔ ванная",
+        "wall": "перегородка",
+        "plan_axis": "X",
+        "plan_edges_px": [
+          339,
+          365
+        ],
+        "visual_width_mm": 800,
+        "visual_height_mm": null,
+        "facade_image": null,
+        "facade_edges_px": null,
+        "approximate": true
+      },
+      {
+        "id": "DOOR-06",
+        "location": "Холл ↔ санузел",
+        "wall": "перегородка",
+        "plan_axis": "X",
+        "plan_edges_px": [
+          505,
+          530
+        ],
+        "visual_width_mm": 750,
+        "visual_height_mm": null,
+        "facade_image": null,
+        "facade_edges_px": null,
+        "approximate": true
+      },
+      {
+        "id": "DOOR-07",
+        "location": "Холл ↔ спальня 3",
+        "wall": "перегородка",
+        "plan_axis": "X",
+        "plan_edges_px": [
+          419,
+          449
+        ],
+        "visual_width_mm": 950,
+        "visual_height_mm": null,
+        "facade_image": null,
+        "facade_edges_px": null,
+        "approximate": true
+      },
+      {
+        "id": "DOOR-08",
+        "location": "Спальня 3 ↔ гардероб",
+        "wall": "перегородка",
+        "plan_axis": "Y",
+        "plan_edges_px": [
+          443,
+          471
+        ],
+        "visual_width_mm": 850,
+        "visual_height_mm": null,
+        "facade_image": null,
+        "facade_edges_px": null,
+        "approximate": true
+      },
+      {
+        "id": "DOOR-09",
+        "location": "Прихожая ↔ бойлерная",
+        "wall": "перегородка",
+        "plan_axis": "Y",
+        "plan_edges_px": [
+          457,
+          486
+        ],
+        "visual_width_mm": 900,
+        "visual_height_mm": null,
+        "facade_image": null,
+        "facade_edges_px": null,
+        "approximate": true
+      }
+    ],
+    "proposed_vertical_assumptions_mm": {
+      "clear_ceiling_height": 2700,
+      "interior_door_block_height": 2100,
+      "status": "APPROVED",
+      "use": "Демонстрационное допущение, обозначать ≈, заменить при появлении размеров из разреза."
+    },
+    "exterior_wall_trace_px": {
+      "status": "PROPOSED",
+      "segments": [
+        [
+          "WALL-01",
+          [
+            315,
+            143
+          ],
+          [
+            566,
+            143
+          ],
+          "Верхний фасад спален"
+        ],
+        [
+          "WALL-02",
+          [
+            566,
+            143
+          ],
+          [
+            566,
+            224
+          ],
+          "Боковая стена террасы"
+        ],
+        [
+          "WALL-03",
+          [
+            566,
+            224
+          ],
+          [
+            774,
+            224
+          ],
+          "Остекление гостиной и выход на террасу"
+        ],
+        [
+          "WALL-04",
+          [
+            774,
+            224
+          ],
+          [
+            774,
+            512
+          ],
+          "Правый фасад"
+        ],
+        [
+          "WALL-05",
+          [
+            774,
+            512
+          ],
+          [
+            480,
+            512
+          ],
+          "Вход, бойлерная и кухня"
+        ],
+        [
+          "WALL-06",
+          [
+            480,
+            512
+          ],
+          [
+            480,
+            569
+          ],
+          "Выступ спальни у крыльца"
+        ],
+        [
+          "WALL-07",
+          [
+            480,
+            569
+          ],
+          [
+            315,
+            569
+          ],
+          "Окно спальни у входа"
+        ],
+        [
+          "WALL-08",
+          [
+            315,
+            569
+          ],
+          [
+            315,
+            143
+          ],
+          "Левый фасад"
+        ]
+      ]
+    }
+  },
+  "zones": [
+    {
+      "id": "ROOM-01",
+      "name": "Прихожая",
+      "catalog_area_m2": 4.66,
+      "dimensioned": true,
+      "dimensions_mm": {
+        "wall_segments": null,
+        "clear_height": null,
+        "openings": null,
+        "control_spans": {
+          "description": "Участок прихожей между холлом и входом",
+          "x_px": [
+            530,
+            596
+          ],
+          "y_px": [
+            405,
+            494
+          ],
+          "x_mm": 2050,
+          "y_mm": 2750,
+          "status": "PROPOSED",
+          "approximate": true
+        }
+      },
+      "plan_area_m2": 4.66
+    },
+    {
+      "id": "ROOM-02",
+      "name": "Холл",
+      "catalog_area_m2": 11.03,
+      "dimensioned": true,
+      "dimensions_mm": {
+        "wall_segments": null,
+        "clear_height": null,
+        "openings": null,
+        "control_spans": {
+          "description": "Поперечный проход холла в сторону гостиной",
+          "x_px": [
+            404,
+            558
+          ],
+          "y_px": [
+            362,
+            405
+          ],
+          "x_mm": 4750,
+          "y_mm": 1350,
+          "status": "PROPOSED",
+          "approximate": true
+        }
+      },
+      "plan_area_m2": 11.03
+    },
+    {
+      "id": "ROOM-03",
+      "name": "Кухня",
+      "catalog_area_m2": 12.3,
+      "dimensioned": true,
+      "dimensions_mm": {
+        "wall_segments": null,
+        "clear_height": null,
+        "openings": null,
+        "control_spans": {
+          "description": "Кухонная зона в пределах открытого помещения",
+          "x_px": [
+            658,
+            756
+          ],
+          "y_px": [
+            366,
+            494
+          ],
+          "x_mm": 3050,
+          "y_mm": 3950,
+          "status": "PROPOSED",
+          "approximate": true
+        }
+      },
+      "plan_area_m2": 12.3
+    },
+    {
+      "id": "ROOM-04",
+      "name": "Гостиная",
+      "catalog_area_m2": 26.75,
+      "dimensioned": true,
+      "dimensions_mm": {
+        "wall_segments": null,
+        "clear_height": null,
+        "openings": null,
+        "control_spans": {
+          "description": "Поперечный габарит от границы прохода до наружной стены и глубина от террасы до условной границы кухни",
+          "x_px": [
+            551,
+            756
+          ],
+          "y_px": [
+            242,
+            366
+          ],
+          "x_mm": 6350,
+          "y_mm": 3850,
+          "status": "PROPOSED",
+          "approximate": true
+        }
+      },
+      "plan_area_m2": 26.75
+    },
+    {
+      "id": "ROOM-05",
+      "name": "Спальня 1",
+      "catalog_area_m2": 12.03,
+      "dimensioned": true,
+      "dimensions_mm": {
+        "wall_segments": null,
+        "clear_height": null,
+        "openings": null,
+        "control_spans": {
+          "description": "Прямоугольная часть спальни 12,03 м²",
+          "x_px": [
+            444,
+            548
+          ],
+          "y_px": [
+            161,
+            281
+          ],
+          "x_mm": 3200,
+          "y_mm": 3700,
+          "status": "PROPOSED",
+          "approximate": true
+        }
+      },
+      "plan_area_m2": 12.03
+    },
+    {
+      "id": "ROOM-06",
+      "name": "Спальня 2",
+      "catalog_area_m2": 13.26,
+      "dimensioned": true,
+      "dimensions_mm": {
+        "wall_segments": null,
+        "clear_height": null,
+        "openings": null,
+        "control_spans": {
+          "description": "Прямоугольная часть спальни 13,26 м²",
+          "x_px": [
+            333,
+            437
+          ],
+          "y_px": [
+            161,
+            300
+          ],
+          "x_mm": 3200,
+          "y_mm": 4300,
+          "status": "PROPOSED",
+          "approximate": true
+        }
+      },
+      "plan_area_m2": 13.26
+    },
+    {
+      "id": "ROOM-07",
+      "name": "Спальня 3",
+      "catalog_area_m2": 16.8,
+      "dimensioned": true,
+      "dimensions_mm": {
+        "wall_segments": null,
+        "clear_height": null,
+        "openings": null,
+        "control_spans": {
+          "description": "Габарит зоны спальни 16,80 м² с учётом её непрямоугольного контура",
+          "x_px": [
+            333,
+            462
+          ],
+          "y_px": [
+            415,
+            551
+          ],
+          "x_mm": 4000,
+          "y_mm": 4200,
+          "status": "PROPOSED",
+          "approximate": true
+        }
+      },
+      "plan_area_m2": 16.8
+    },
+    {
+      "id": "ROOM-08",
+      "name": "Ванная",
+      "catalog_area_m2": 6.36,
+      "dimensioned": true,
+      "dimensions_mm": {
+        "wall_segments": null,
+        "clear_height": null,
+        "openings": null,
+        "control_spans": {
+          "description": "Ванная",
+          "x_px": [
+            333,
+            399
+          ],
+          "y_px": [
+            305,
+            406
+          ],
+          "x_mm": 2050,
+          "y_mm": 3100,
+          "status": "PROPOSED",
+          "approximate": true
+        }
+      },
+      "plan_area_m2": 6.36
+    },
+    {
+      "id": "ROOM-09",
+      "name": "Санузел",
+      "catalog_area_m2": 4.51,
+      "dimensioned": true,
+      "dimensions_mm": {
+        "wall_segments": null,
+        "clear_height": null,
+        "openings": null,
+        "control_spans": {
+          "description": "Санузел",
+          "x_px": [
+            477,
+            548
+          ],
+          "y_px": [
+            290,
+            357
+          ],
+          "x_mm": 2200,
+          "y_mm": 2050,
+          "status": "PROPOSED",
+          "approximate": true
+        }
+      },
+      "plan_area_m2": 4.51
+    },
+    {
+      "id": "ROOM-10",
+      "name": "Гардероб",
+      "catalog_area_m2": 4.41,
+      "dimensioned": true,
+      "dimensions_mm": {
+        "wall_segments": null,
+        "clear_height": null,
+        "openings": null,
+        "control_spans": {
+          "description": "Гардероб, видимые границы отдельной зоны",
+          "x_px": [
+            466,
+            525
+          ],
+          "y_px": [
+            415,
+            494
+          ],
+          "x_mm": 1800,
+          "y_mm": 2450,
+          "status": "PROPOSED",
+          "approximate": true
+        }
+      },
+      "plan_area_m2": 4.41
+    },
+    {
+      "id": "ROOM-11",
+      "name": "Бойлерная",
+      "catalog_area_m2": 5.53,
+      "dimensioned": true,
+      "dimensions_mm": {
+        "wall_segments": null,
+        "clear_height": null,
+        "openings": null,
+        "control_spans": {
+          "description": "Бойлерная",
+          "x_px": [
+            597,
+            652
+          ],
+          "y_px": [
+            411,
+            494
+          ],
+          "x_mm": 1700,
+          "y_mm": 2550,
+          "status": "PROPOSED",
+          "approximate": true
+        }
+      },
+      "plan_area_m2": 4.53
+    },
+    {
+      "id": "ROOM-12",
+      "name": "Терраса",
+      "catalog_area_m2": null,
+      "dimensioned": true,
+      "dimensions_mm": {
+        "deck_segments": [
+          6400,
+          2500
+        ],
+        "basis": "Наружные размерные линии террасы на плане; ступени отдельно."
+      },
+      "plan_area_m2": 15.75
+    },
+    {
+      "id": "ROOM-13",
+      "name": "Входное крыльцо",
+      "plan_area_m2": 6.88,
+      "dimensioned": true,
+      "dimensions_mm": {
+        "deck_segments": [
+          4000,
+          1750
+        ],
+        "approximate_axes": [
+          "x"
+        ],
+        "basis": "Поперечник по растру, глубина основной площадки по цепочке плана; ступени отдельно."
+      }
+    }
+  ],
+  "construction": [
+    {
+      "source": "https://ruplans.ru/proekti/proekti_6092.html",
+      "description": "По каталогу: стены из газобетона, облицовочный кирпич, многоскатная крыша с металлочерепицей, металлопластиковые окна."
+    }
+  ],
+  "materials": [
+    {
+      "scope": "interior",
+      "description": "Без декоративной отделки. Нейтральное отображение поверхностей для читаемости геометрии.",
+      "status": "APPROVED"
+    },
+    {
+      "scope": "exterior",
+      "status": "APPROVED",
+      "description": "Сохранить внешний облик RuPlans, форму крыши, облицовочный кирпич и металлочерепицу."
+    },
+    {
+      "scope": "Пол гостиной",
+      "description": "Матовая серая стяжка",
+      "status": "APPROVED",
+      "stage": "QC-04"
+    },
+    {
+      "scope": "Стены и потолок гостиной",
+      "description": "Светлые ровные матовые поверхности без декоративной отделки",
+      "status": "APPROVED",
+      "stage": "QC-04"
+    },
+    {
+      "scope": "Остекление",
+      "description": "Прозрачное нейтральное стекло, тёмные матовые рамы по фасаду",
+      "status": "APPROVED",
+      "stage": "QC-04"
+    },
+    {
+      "scope": "Наружная стена",
+      "description": "Светлый облицовочный кирпич по RuPlans",
+      "status": "APPROVED",
+      "stage": "QC-04"
+    },
+    {
+      "scope": "Терраса",
+      "description": "Матовая бетонная площадка светло-серого тона как демонстрационное допущение",
+      "status": "APPROVED",
+      "stage": "QC-04"
+    }
+  ],
+  "objects": [],
+  "lighting": {},
+  "environment": {
+    "status": "APPROVED",
+    "site_type": "Условный демонстрационный участок без генплана",
+    "proposal": "Нейтральное окружение с подъездом, дорожкой ко входу и площадкой у террасы. Дом отделим от участка для будущего посёлка."
+  },
+  "interactions": [
+    {
+      "status": "APPROVED",
+      "description": "Во всех помещениях размерные метки закреплены на соответствующих элементах."
+    },
+    {
+      "status": "APPROVED",
+      "description": "Выбор помещения на плане и переключение плана и обхода. Та же сцена для сайта и встреч."
+    }
+  ],
+  "ui": {
+    "proposed_dimension_rules": "Габариты привязаны к плоскостям стен, высота к полу и потолку, размеры проёмов к их границам. Площадь отображается в зоне помещения. При выборе помещения видны прежде всего его метки. Оценочные значения помечаются «≈»."
+  },
+  "commerce": {
+    "goal": "Показать заказчику применение интерактива для объяснения планировки и поддержки переговоров о продаже.",
+    "channels": [
+      "Сайт МЕРИДИАМ",
+      "Встречи"
+    ],
+    "presentation": {
+      "status": "APPROVED",
+      "website": "Фасад, план и размерный режим в гостиной",
+      "meeting": "Выбор любого помещения на плане, полный обход дома и террасы, размеры стен, высот, дверных и оконных проёмов"
+    }
+  },
+  "assets": [],
+  "licenses": [],
+  "targets": {},
+  "acceptance": [
+    "В каждом помещении доступны размерные метки, принадлежащие соответствующим элементам.",
+    "Ориентировочные размеры визуально отличимы от исходных.",
+    "Интерьер без мебели и декоративной отделки."
+  ],
+  "unresolved": [
+    "При уточнении модели сверить границы и отметки черновых проёмов, ступеней и рёбер кровли, если появятся размерные чертежи.",
+    "Отдельно определить формат доступа к полному показу."
+  ]
+}
