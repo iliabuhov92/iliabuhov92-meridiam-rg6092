@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "project_id": "meridiam-pilot-house",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "status": "PROPOSED",
   "purpose": "Пилот MERIDIAM Production System. Частный дом Rg6092 для будущего небольшого посёлка и презентации заказчикам.",
   "audience": "Потенциальные заказчики студии МЕРИДИАМ, в том числе компании, продающие дома.",
@@ -598,7 +598,24 @@
         ],
         "total_mm": 7791
       }
-    ]
+    ],
+    "kitchen_fragment": {
+      "left_inner_x_px": 658,
+      "partition_start_y_px": 405,
+      "floor_boundary_y_px": 366,
+      "rear_inner_y_px": 494,
+      "right_inner_x_px": 755,
+      "window_id": "WIN-05",
+      "window_sill_mm": 900,
+      "window_sill_basis": "Оценка по фасаду 1 от отметки пола до нижней грани оконного блока",
+      "window_height_mm": 1400,
+      "plan_wall_chain_px": [
+        658,
+        682,
+        732,
+        755
+      ]
+    }
   },
   "zones": [
     {

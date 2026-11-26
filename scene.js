@@ -143,6 +143,13 @@ function frontOpening(id) {
 }
 const windowBlock = frontOpening('WIN-03');
 const door = frontOpening('DOOR-01');
+const kitchen = geometry.kitchen_fragment;
+const kitchenLeft = planX(kitchen.left_inner_x_px);
+const partitionStart = planY(kitchen.partition_start_y_px);
+const kitchenWindow = frontOpening(kitchen.window_id);
+const kitchenSill = kitchen.window_sill_mm / 1000;
+const kitchenHead = kitchenSill + kitchenWindow.height;
+const meetingMode = new URLSearchParams(location.search).get('mode') === 'meeting';
 
 box(width, .16, roomDepth, width / 2, -.08, roomDepth / 2, screed);
 box(width, .16, patioDepth, width / 2, -.08, -patioDepth / 2, concrete);
@@ -155,7 +162,23 @@ const continuationCenter = roomDepth + continuation / 2;
 box(width, .16, continuation, width / 2, -.08, continuationCenter, screed);
 box(width, .15, continuation, width / 2, height + .075, continuationCenter, plaster);
 box(.16, height, continuation, -.08, height / 2, continuationCenter, plaster);
-box(width, height, .16, width / 2, height / 2, sideWallEnd + .08, plaster);
+// Remaining cut surfaces outside the kitchen are temporary.
+box(kitchenLeft, height, .16, kitchenLeft / 2, height / 2, sideWallEnd + .08, plaster);
+box(.16, height, sideWallEnd - partitionStart, kitchenLeft - .08, height / 2,
+  (partitionStart + sideWallEnd) / 2, plaster);
+function kitchenWall(left, right, bottom, top) {
+  const span = right - left;
+  const rise = top - bottom;
+  const cladding = wallMaterial(span, rise, left, bottom);
+  cladding[4] = cladding[5];
+  cladding[5] = plaster;
+  box(span, rise, thickness, (left + right) / 2, (bottom + top) / 2,
+    sideWallEnd + thickness / 2, cladding);
+}
+kitchenWall(kitchenLeft, kitchenWindow.left, 0, height);
+kitchenWall(kitchenWindow.right, innerRight + thickness, 0, height);
+kitchenWall(kitchenWindow.left, kitchenWindow.right, 0, kitchenSill);
+kitchenWall(kitchenWindow.left, kitchenWindow.right, kitchenHead, height);
 function frontWall(left, right, bottom, top) {
   const w = right - left;
   const h = top - bottom;
@@ -206,6 +229,11 @@ for (const block of [windowBlock, door]) {
     frameBlock(block.right - block.left, block.height, group);
   }
 }
+
+const kitchenFrame = new THREE.Group();
+kitchenFrame.position.set(kitchenWindow.left, kitchenSill, sideWallEnd + thickness / 2);
+scene.add(kitchenFrame);
+frameBlock(kitchenWindow.right - kitchenWindow.left, kitchenWindow.height, kitchenFrame);
 
 const side = opening('WIN-04');
 const [sideStart, sideEnd] = side.plan_edges_px.map(planY);
@@ -267,6 +295,21 @@ measure([innerRight, 0, sideEnd], [innerRight, sideHeight, sideEnd], 'Высот
 
 const dimensionList = document.querySelector('#dimension-list');
 let selectedDimension;
+function listDimension(name, value, start, end, view) {
+  const item = measure(start, end, value, true, true);
+  const entry = document.createElement('li');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.setAttribute('aria-pressed', 'false');
+  button.textContent = name + ' · ' + value;
+  item.button = button;
+  button.addEventListener('click', () => {
+    markDimension(item);
+    select(view, true, item);
+  });
+  entry.append(button);
+  dimensionList.append(entry);
+}
 for (const chain of [frontChain, sideChain]) {
   for (const [index, name] of chain.names.entries()) {
     const [from, to] = chain.edges_px.slice(index, index + 2);
@@ -274,26 +317,31 @@ for (const chain of [frontChain, sideChain]) {
     const point = px => chain.axis === 'x'
       ? [planX(px), .35, thickness / 2]
       : [innerRight, .35, planY(px)];
-    const item = measure(point(from), point(to), value, true, true);
-    const entry = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.setAttribute('aria-pressed', 'false');
-    button.textContent = name + ' · ' + value;
-    item.button = button;
-    button.addEventListener('click', () => {
-      markDimension(item);
-      select('inside', true, item);
-    });
-    entry.append(button);
-    dimensionList.append(entry);
+    listDimension(name, value, point(from), point(to), 'inside');
   }
+}
+
+if (meetingMode) {
+  const labels = ['Кухня: от перегородки до окна', 'Кухонное окно', 'Кухня: от окна до угла'];
+  for (const [index, label] of labels.entries()) {
+    const [left, right] = kitchen.plan_wall_chain_px.slice(index, index + 2).map(planX);
+    listDimension(label, formatted((right - left) * 1000),
+      [left, kitchenSill, sideWallEnd], [right, kitchenSill, sideWallEnd], 'kitchen');
+  }
+  const right = kitchenWindow.right;
+  listDimension('Высота кухонного окна', formatted(kitchenWindow.height * 1000),
+    [right, kitchenSill, sideWallEnd], [right, kitchenHead, sideWallEnd], 'kitchen');
+  listDimension('Пол до кухонного окна', formatted(kitchen.window_sill_mm),
+    [right, 0, sideWallEnd], [right, kitchenSill, sideWallEnd], 'kitchen');
+  listDimension('Кухня: длина перегородки', formatted((sideWallEnd - partitionStart) * 1000),
+    [kitchenLeft, .35, partitionStart], [kitchenLeft, .35, sideWallEnd], 'kitchen');
 }
 
 const doorX = (door.left + door.right) / 2;
 const views = {
   inside: { position: [doorX, 1.58, 3.2], target: [3.15, 1.34, 0] },
   threshold: { position: [doorX, 1.58, .92], target: [3.45, 1.24, -.19] },
+  kitchen: { position: [doorX, 1.58, 3.85], target: [4.3, 1.19, sideWallEnd] },
   outside: { position: [doorX, 1.58, -2.22], target: [3.6, 1.34, 0] }
 };
 const target = new THREE.Vector3();
@@ -351,7 +399,8 @@ function select(id, animate, focus) {
 }
 for (const key of Object.keys(views)) document.querySelector('#' + key).onclick = () => select(key, true);
 const openingButton = document.querySelector('#openings');
-openingButton.hidden = new URLSearchParams(location.search).get('mode') !== 'meeting';
+openingButton.hidden = !meetingMode;
+document.querySelector('#kitchen').hidden = !meetingMode;
 openingButton.onclick = event => {
   showOpenings = !showOpenings;
   dimensionList.hidden = !showOpenings;
