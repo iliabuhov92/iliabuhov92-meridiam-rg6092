@@ -124,6 +124,12 @@ const [plaster, screed] = await Promise.all([
   scannedSurface('plaster', .14, .94),
   scannedSurface('screed', .28, .87)
 ]);
+// Warm, fine-grained finish matched to the kitchen photo reference.
+const kitchenPlaster = plaster.clone();
+kitchenPlaster.color.set('#f3eadc');
+kitchenPlaster.normalScale.set(.40, .40);
+kitchenPlaster.roughness = .91;
+
 const concrete = mineral('#b5b5ad', 31, .0006, .92);
 const frame = surface('#30383b', .49);
 const gasket = surface('#1b2225', .82);
@@ -193,7 +199,10 @@ for (let i = 0; i < floorVertices.count; i++) {
   const distance = Math.min(x, innerRight - x, rear, partition);
   const cloud = Math.sin(x * 2.3 + Math.sin(z * 1.4)) * Math.cos(z * 1.6 - x * .7);
   const shade = 1 - .24 * Math.exp(-Math.max(0, distance) / .12) + cloud * .072;
-  floorColors.push(shade, shade, shade);
+  const kitchenWeight = THREE.MathUtils.smoothstep(x, kitchenLeft, kitchenLeft + .08)
+    * THREE.MathUtils.smoothstep(z, partitionStart, partitionStart + .30);
+  floorColors.push(shade * (1 + .025 * kitchenWeight),
+    shade * (1 - .018 * kitchenWeight), shade * (1 - .105 * kitchenWeight));
 }
 floor.geometry.setAttribute('color', new THREE.Float32BufferAttribute(floorColors, 3));
 box(width, .16, patioDepth, width / 2, -.08, -patioDepth / 2, concrete);
@@ -209,13 +218,13 @@ box(.16, height, continuation, -.08, height / 2, continuationCenter, plaster);
 // Remaining cut surfaces outside the kitchen are temporary.
 box(kitchenLeft, height, .16, kitchenLeft / 2, height / 2, sideWallEnd + .08, plaster);
 box(.16, height, sideWallEnd - partitionStart, kitchenLeft - .08, height / 2,
-  (partitionStart + sideWallEnd) / 2, plaster);
+  (partitionStart + sideWallEnd) / 2, kitchenPlaster);
 function kitchenWall(left, right, bottom, top) {
   const span = right - left;
   const rise = top - bottom;
   const cladding = wallMaterial(span, rise, left, bottom);
   cladding[4] = cladding[5];
-  cladding[5] = plaster;
+  cladding[0] = cladding[1] = cladding[2] = cladding[3] = cladding[5] = kitchenPlaster;
   const wall = box(span, rise, thickness, (left + right) / 2, (bottom + top) / 2,
     sideWallEnd + thickness / 2, cladding);
   // Keep the interior plaster coordinates aligned across the window opening.
@@ -392,7 +401,7 @@ profileRing(sashLeft + sashGap, outerFace + sashGap, paneWidth - 2 * sashGap,
 const paneGlass = glass.clone();
 paneGlass.roughness = .055;
 paneGlass.thickness = .004;
-paneGlass.envMapIntensity = .68;
+paneGlass.envMapIntensity = .76;
 
 function kitchenPane(left, bottom, w, h, inset) {
   const bead = .014;
@@ -547,7 +556,12 @@ const side = opening('WIN-04');
 const [sideStart, sideEnd] = side.plan_edges_px.map(planY);
 const sideHeight = side.visual_height_mm / 1000;
 for (const [start,end,bottom,top] of [[0,sideStart,0,height],[sideEnd,sideWallEnd,0,height],[sideStart,sideEnd,sideHeight,height]]) {
-  box(thickness, top - bottom, end - start, rightWallCenter, (bottom + top) / 2, (start + end) / 2, plaster);
+  // Divide the continuous side wall at the kitchen finish boundary.
+  const boundary = THREE.MathUtils.clamp(partitionStart, start, end);
+  for (const [from, to, finish] of [[start, boundary, plaster], [boundary, end, kitchenPlaster]]) {
+    if (to > from) box(thickness, top - bottom, to - from, rightWallCenter,
+      (bottom + top) / 2, (from + to) / 2, finish);
+  }
 }
 const sideFrame = new THREE.Group();
 sideFrame.position.set(rightWallCenter, 0, sideEnd);
@@ -579,20 +593,20 @@ kitchenDaylight.shadow.radius = 3;
 scene.add(kitchenDaylight, kitchenDaylight.target);
 
 // A broad bounce from the bright side of the kitchen reveals the ribs and the sill.
-const kitchenBounce = new THREE.SpotLight('#fff3e5', 9, 4.3, 1.02, .93, 2);
+const kitchenBounce = new THREE.SpotLight('#fff2df', 5.4, 4.8, 1.12, .97, 2);
 kitchenBounce.position.set(kitchenWindowCenter - 1.26, 1.93, sideWallEnd - .95);
 kitchenBounce.target.position.set(kitchenWindowCenter + .05, .65, sideWallEnd - .015);
 kitchenBounce.castShadow = true;
 kitchenBounce.shadow.mapSize.set(1536, 1536);
 kitchenBounce.shadow.camera.near = .15;
-kitchenBounce.shadow.camera.far = 4.3;
+kitchenBounce.shadow.camera.far = 4.8;
 kitchenBounce.shadow.bias = -.00015;
 kitchenBounce.shadow.normalBias = .003;
 kitchenBounce.shadow.radius = 3;
 scene.add(kitchenBounce, kitchenBounce.target);
 
 // Diffuse fill in the kitchen view approximates light bounced by the white walls.
-const kitchenFill = new THREE.HemisphereLight('#eef4ff', '#e0dbd0', .38);
+const kitchenFill = new THREE.HemisphereLight('#fff8ed', '#e7dfd0', .48);
 kitchenFill.visible = false;
 scene.add(kitchenFill);
 scene.add(sunlight, sunlight.target);
