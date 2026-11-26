@@ -104,8 +104,26 @@ function masonry() {
 }
 
 const brick = masonry();
-const plaster = mineral('#deddd6', 8, 0, .94);
-const screed = mineral('#989791', 30, .00045, .86);
+const textureLoader = new THREE.TextureLoader();
+async function scannedSurface(name, normalStrength, roughness) {
+  const [map, normalMap] = await Promise.all([
+    textureLoader.loadAsync(`materials/${name}-color.webp`),
+    textureLoader.loadAsync(`materials/${name}-normalgl.webp`)
+  ]);
+  map.colorSpace = THREE.SRGBColorSpace;
+  for (const texture of [map, normalMap]) {
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(name === 'screed' ? 2 : 3, name === 'screed' ? 3 : 2);
+    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  }
+  return new THREE.MeshStandardMaterial({
+    map, normalMap, normalScale: new THREE.Vector2(normalStrength, normalStrength), roughness
+  });
+}
+const [plaster, screed] = await Promise.all([
+  scannedSurface('plaster', .14, .94),
+  scannedSurface('screed', .28, .87)
+]);
 const concrete = mineral('#b5b5ad', 31, .0006, .92);
 const frame = surface('#30383b', .49);
 const gasket = surface('#1b2225', .82);
@@ -269,6 +287,49 @@ const kitchenFrame = new THREE.Group();
 kitchenFrame.position.set(kitchenWindow.left, kitchenSill, sideWallEnd + thickness / 2);
 scene.add(kitchenFrame);
 frameBlock(kitchenWindow.right - kitchenWindow.left, kitchenWindow.height, kitchenFrame);
+
+// Kitchen mock-up hardware, based on the approved reference composition.
+const sillMaterial = surface('#e0e1db', .56);
+const radiatorPaint = surface('#e6e6de', .49);
+const slots = surface('#464c49', .82);
+const radiatorGroove = surface('#c7c8bf', .61);
+const fitting = new THREE.MeshStandardMaterial({ color: '#a79e8b', metalness: .67, roughness: .39 });
+const kitchenWindowWidth = kitchenWindow.right - kitchenWindow.left;
+const kitchenWindowCenter = (kitchenWindow.left + kitchenWindow.right) / 2;
+const sillWidth = kitchenWindowWidth + .12;
+box(sillWidth, .026, .27, kitchenWindowCenter, kitchenSill - .013, sideWallEnd + .025, sillMaterial);
+box(sillWidth, .014, .025, kitchenWindowCenter, kitchenSill - .019, sideWallEnd - .108, sillMaterial);
+
+const radiatorWidth = 1.1;
+const radiatorHeight = .50;
+const radiatorBottom = .14;
+const radiatorCenterY = radiatorBottom + radiatorHeight / 2;
+const radiatorCenterZ = sideWallEnd - .102;
+box(radiatorWidth, radiatorHeight, .098, kitchenWindowCenter, radiatorCenterY, radiatorCenterZ, radiatorPaint);
+box(radiatorWidth - .036, .008, .068, kitchenWindowCenter, radiatorBottom + radiatorHeight,
+  radiatorCenterZ, slots);
+for (let i = 0; i < 31; i++) {
+  const x = kitchenWindowCenter - radiatorWidth / 2 + .050 + i * (radiatorWidth - .100) / 30;
+  box(.012, radiatorHeight - .066, .003, x, radiatorCenterY, radiatorCenterZ - .050, radiatorGroove);
+  box(.012, .010, .069, x, radiatorBottom + radiatorHeight + .004, radiatorCenterZ, radiatorPaint);
+}
+function radiatorCylinder(radius, length, x, y, z, material, horizontal = false) {
+  const part = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 16), material);
+  part.position.set(x, y, z);
+  if (horizontal) part.rotation.z = Math.PI / 2;
+  part.castShadow = part.receiveShadow = true;
+  scene.add(part);
+}
+const valveX = kitchenWindowCenter - radiatorWidth / 2;
+const valveY = radiatorBottom + radiatorHeight - .060;
+radiatorCylinder(.019, .035, valveX - .013, valveY, radiatorCenterZ, fitting, true);
+radiatorCylinder(.025, .054, valveX - .054, valveY, radiatorCenterZ, radiatorPaint, true);
+for (const offset of [-.36, -.43]) {
+  const x = kitchenWindowCenter + offset;
+  radiatorCylinder(.010, radiatorBottom, x, radiatorBottom / 2, radiatorCenterZ, fitting);
+  radiatorCylinder(.017, .026, x, radiatorBottom - .016, radiatorCenterZ, fitting);
+  radiatorCylinder(.022, .008, x, .005, radiatorCenterZ, radiatorPaint);
+}
 
 const side = opening('WIN-04');
 const [sideStart, sideEnd] = side.plan_edges_px.map(planY);
