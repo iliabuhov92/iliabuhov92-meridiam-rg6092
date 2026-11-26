@@ -46,21 +46,41 @@ function grain(ctx, width, height, amplitude, scale = 1) {
   }
   ctx.putImageData(pixels, 0, 0);
 }
-function mineral(color, amplitude, bumpScale) {
+function mineral(color, amplitude, bumpScale, roughness) {
   const tile = document.createElement('canvas');
-  tile.width = tile.height = 256;
+  tile.width = tile.height = 768;
   const ctx = tile.getContext('2d');
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, tile.width, tile.height);
-  grain(ctx, tile.width, tile.height, amplitude);
+  let seed = 1138;
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  for (let i = 0; i < 230; i++) {
+    const x = random() * tile.width;
+    const y = random() * tile.height;
+    const radius = 6 + random() * 82;
+    const tone = random() > .48 ? 255 : 12;
+    const opacity = random() * amplitude / 1200;
+    const cloud = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    cloud.addColorStop(0, `rgba(${tone},${tone},${tone},${opacity})`);
+    cloud.addColorStop(1, `rgba(${tone},${tone},${tone},0)`);
+    ctx.fillStyle = cloud;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  const pixels = ctx.getImageData(0, 0, tile.width, tile.height);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const value = (random() - .5) * amplitude * .45;
+    for (let channel = 0; channel < 3; channel++) pixels.data[i + channel] += value;
+  }
+  ctx.putImageData(pixels, 0, 0);
   const map = new THREE.CanvasTexture(tile);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(3, 3);
   map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const bumpMap = map.clone();
-  bumpMap.colorSpace = THREE.NoColorSpace;
-  return new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale, roughness: .92 });
+  const bumpMap = bumpScale ? map.clone() : null;
+  if (bumpMap) bumpMap.colorSpace = THREE.NoColorSpace;
+  return new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale, roughness });
 }
 function masonry() {
   const tile = document.createElement('canvas');
@@ -84,9 +104,9 @@ function masonry() {
 }
 
 const brick = masonry();
-const plaster = mineral('#dadad3', 5, .001);
-const screed = mineral('#91928b', 18, .0035);
-const concrete = mineral('#b5b5ad', 21, .004);
+const plaster = mineral('#deddd6', 8, 0, .94);
+const screed = mineral('#989791', 30, .00045, .86);
+const concrete = mineral('#b5b5ad', 31, .0006, .92);
 const frame = surface('#30383b', .49);
 const gasket = surface('#1b2225', .82);
 const reflectionScene = new THREE.Scene();
@@ -151,7 +171,22 @@ const kitchenSill = kitchen.window_sill_mm / 1000;
 const kitchenHead = kitchenSill + kitchenWindow.height;
 const meetingMode = new URLSearchParams(location.search).get('mode') === 'meeting';
 
-box(width, .16, roomDepth, width / 2, -.08, roomDepth / 2, screed);
+const floor = box(innerRight, .16, sideWallEnd, innerRight / 2, -.08, sideWallEnd / 2, screed);
+floor.material.vertexColors = true;
+floor.geometry.dispose();
+floor.geometry = new THREE.BoxGeometry(innerRight, .16, sideWallEnd, 64, 1, 80);
+const floorVertices = floor.geometry.attributes.position;
+const floorColors = [];
+for (let i = 0; i < floorVertices.count; i++) {
+  const x = floorVertices.getX(i) + innerRight / 2;
+  const z = floorVertices.getZ(i) + sideWallEnd / 2;
+  const rear = sideWallEnd - z;
+  const partition = z >= partitionStart && x >= kitchenLeft ? x - kitchenLeft : Infinity;
+  const distance = Math.min(x, innerRight - x, rear, partition);
+  const shade = 1 - .20 * Math.exp(-Math.max(0, distance) / .13);
+  floorColors.push(shade, shade, shade);
+}
+floor.geometry.setAttribute('color', new THREE.Float32BufferAttribute(floorColors, 3));
 box(width, .16, patioDepth, width / 2, -.08, -patioDepth / 2, concrete);
 box(width, .15, roomDepth, width / 2, height + .075, roomDepth / 2, plaster);
 box(40, .15, 40, width / 2, -.43, 0, surface('#748270'));
@@ -159,7 +194,7 @@ box(.16, height, roomDepth, -.08, height / 2, roomDepth / 2, plaster);
 // Continue the shell past the living area so the kitchen boundary stays open.
 const continuation = sideWallEnd - roomDepth;
 const continuationCenter = roomDepth + continuation / 2;
-box(width, .16, continuation, width / 2, -.08, continuationCenter, screed);
+
 box(width, .15, continuation, width / 2, height + .075, continuationCenter, plaster);
 box(.16, height, continuation, -.08, height / 2, continuationCenter, plaster);
 // Remaining cut surfaces outside the kitchen are temporary.
@@ -260,6 +295,10 @@ const skyFill = new THREE.DirectionalLight('#dcecff', .42);
 skyFill.position.set(-1, 3.2, -2.8);
 skyFill.target.position.set(2.8, .7, 2.7);
 scene.add(skyFill, skyFill.target);
+const windowFill = new THREE.SpotLight('#e9efff', 11, 8, .98, .92, 2);
+windowFill.position.set((kitchenWindow.left + kitchenWindow.right) / 2, kitchenHead - .2, sideWallEnd - .12);
+windowFill.target.position.set(kitchenLeft + 1.05, .12, sideWallEnd - 2.1);
+scene.add(windowFill, windowFill.target);
 scene.add(sunlight, sunlight.target);
 
 const measures = [];
@@ -466,7 +505,7 @@ function render(now) {
     const overview = measure.overview && activeView === 'inside' && !flight;
     const p = measure.center.clone().project(camera);
     const active = !selectedDimension || measure === selectedDimension;
-    let visible = active && (!measure.openings || showOpenings || overview) && p.z > -1 && p.z < 1 && Math.abs(p.x) < .90 && Math.abs(p.y) < .85;
+    let visible = active && (activeView !== 'kitchen' || measure.openings) && (!measure.openings || showOpenings || overview) && p.z > -1 && p.z < 1 && Math.abs(p.x) < .90 && Math.abs(p.y) < .85;
     measure.tag.style.left = (p.x + 1) * 50 + '%';
     measure.tag.style.top = `calc(${(1 - p.y) * 50}% + ${measure.labelOffset ?? 0}px)`;
     measure.tag.hidden = !visible;
