@@ -324,40 +324,70 @@ const kitchenFrame = new THREE.Group();
 kitchenFrame.position.set(kitchenWindow.left, kitchenSill, sideWallEnd + .102);
 scene.add(kitchenFrame);
 
-const windowFinish = surface('#394144', .37);
-const beadFinish = surface('#343c3f', .43);
-const edgeSpacer = surface('#8b8d81', .49);
+const windowFinish = new THREE.MeshStandardMaterial({
+  color: '#42484a', roughness: .39, envMap: reflections.texture, envMapIntensity: .23
+});
+const sashFinish = windowFinish.clone();
+sashFinish.color.set('#484d4f');
+const beadFinish = surface('#3b4143', .44);
+const windowSeal = surface('#202426', .88);
+const handleFinish = new THREE.MeshStandardMaterial({
+  color: '#8b9090', metalness: .52, roughness: .37,
+  envMap: reflections.texture, envMapIntensity: .42
+});
 
-function profileRing(left, bottom, width, height, face, depth, z, material) {
+function profileRing(left, bottom, width, height, face, depth, z, material, radius = .001) {
   for (const x of [left + face / 2, left + width - face / 2]) {
-    kitchenFrame.add(beveledBox(face, height, depth, .001, x, bottom + height / 2, z, material));
+    kitchenFrame.add(beveledBox(face, height, depth, radius, x, bottom + height / 2, z, material));
   }
   for (const y of [bottom + face / 2, bottom + height - face / 2]) {
-    kitchenFrame.add(beveledBox(width - 2 * face, face, depth, .001, left + width / 2, y, z, material));
+    kitchenFrame.add(beveledBox(width - 2 * face, face, depth, radius, left + width / 2, y, z, material));
   }
 }
 
 const kitchenWindowHeight = kitchenWindow.height;
-const outerFace = .057;
-profileRing(0, 0, kitchenWindowWidth, kitchenWindowHeight, outerFace, .070, 0, windowFinish);
-kitchenFrame.add(beveledBox(.063, kitchenWindowHeight - 2 * outerFace, .070, .0015,
-  kitchenWindowWidth / 2, kitchenWindowHeight / 2, 0, windowFinish));
+const outerFace = .058;
+const mullionFace = .057;
+profileRing(0, 0, kitchenWindowWidth, kitchenWindowHeight, outerFace, .070, 0, windowFinish, .0016);
+kitchenFrame.add(beveledBox(mullionFace, kitchenWindowHeight - 2 * outerFace, .067, .0016,
+  kitchenWindowWidth / 2, kitchenWindowHeight / 2, .0015, windowFinish));
 
-const paneWidth = kitchenWindowWidth / 2 - outerFace - .0315;
-const paneHeight = kitchenWindowHeight - 2 * outerFace;
+const paneWidth = kitchenWindowWidth / 2 - outerFace - mullionFace / 2;
+const paneHeight = kitchenWindowHeight - outerFace * 2;
+const sashLeft = kitchenWindowWidth / 2 + mullionFace / 2;
+const sashGap = .004;
+const sashFace = .034;
+profileRing(sashLeft, outerFace, paneWidth, paneHeight, .008, .014, -.018, windowSeal);
+profileRing(sashLeft + sashGap, outerFace + sashGap, paneWidth - 2 * sashGap,
+  paneHeight - 2 * sashGap, sashFace, .058, -.016, sashFinish, .0018);
+
 const paneGlass = glass.clone();
 paneGlass.roughness = .055;
 paneGlass.thickness = .004;
 paneGlass.envMapIntensity = .68;
-for (const left of [outerFace, kitchenWindowWidth / 2 + .0315]) {
-  profileRing(left, outerFace, paneWidth, paneHeight, .019, .039, -.009, beadFinish);
-  profileRing(left + .019, outerFace + .019, paneWidth - .038, paneHeight - .038, .004, .009, -.004, gasket);
-  profileRing(left + .023, outerFace + .023, paneWidth - .046, paneHeight - .046, .004, .015, .006, edgeSpacer);
-  const pane = box(paneWidth - .046, paneHeight - .046, .006,
-    left + paneWidth / 2, kitchenWindowHeight / 2, .005, paneGlass);
+
+function kitchenPane(left, bottom, w, h, inset) {
+  const bead = .017;
+  const seal = .003;
+  const border = bead + seal;
+  profileRing(left, bottom, w, h, bead, .025, inset, beadFinish, .0015);
+  profileRing(left + bead, bottom + bead, w - 2 * bead, h - 2 * bead,
+    seal, .009, inset + .009, windowSeal, .0007);
+  const pane = box(w - 2 * border, h - 2 * border, .006,
+    left + w / 2, bottom + h / 2, inset + .012, paneGlass);
   pane.castShadow = pane.receiveShadow = false;
   kitchenFrame.add(pane);
 }
+kitchenPane(outerFace, outerFace, paneWidth, paneHeight, .001);
+const sashInset = sashGap + sashFace;
+kitchenPane(sashLeft + sashInset, outerFace + sashInset,
+  paneWidth - 2 * sashInset, paneHeight - 2 * sashInset, -.014);
+
+const handleX = sashLeft + sashGap + sashFace / 2;
+const handleY = .655;
+kitchenFrame.add(beveledBox(.028, .064, .009, .003, handleX, handleY, -.0485, sashFinish));
+kitchenFrame.add(beveledBox(.018, .022, .035, .004, handleX, handleY, -.068, handleFinish));
+kitchenFrame.add(beveledBox(.016, .098, .020, .0045, handleX, handleY - .043, -.081, handleFinish));
 
 const sillMaterial = surface('#e0e1db', .43);
 beveledBox(kitchenWindowWidth + .11, .027, .201, .0025,
