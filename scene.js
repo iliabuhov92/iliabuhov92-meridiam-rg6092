@@ -274,52 +274,168 @@ for (const block of [windowBlock, door]) {
   }
 }
 
-const kitchenFrame = new THREE.Group();
-kitchenFrame.position.set(kitchenWindow.left, kitchenSill, sideWallEnd + thickness / 2);
-scene.add(kitchenFrame);
-frameBlock(kitchenWindow.right - kitchenWindow.left, kitchenWindow.height, kitchenFrame);
+function beveledBox(w, h, d, radius, x, y, z, material) {
+  const profile = new THREE.Shape();
+  const halfWidth = w / 2 - radius;
+  const halfHeight = h / 2 - radius;
+  profile.moveTo(-halfWidth, -halfHeight);
+  profile.lineTo(halfWidth, -halfHeight);
+  profile.lineTo(halfWidth, halfHeight);
+  profile.lineTo(-halfWidth, halfHeight);
+  profile.closePath();
+  const geometry = new THREE.ExtrudeGeometry(profile, {
+    depth: d - 2 * radius,
+    bevelThickness: radius,
+    bevelSize: radius,
+    bevelSegments: 3,
+    steps: 1
+  });
+  geometry.translate(0, 0, radius - d / 2);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = mesh.receiveShadow = true;
+  scene.add(mesh);
+  return mesh;
+}
 
-// Kitchen mock-up hardware, based on the approved reference composition.
-const sillMaterial = surface('#e0e1db', .56);
-const radiatorPaint = surface('#e6e6de', .49);
-const slots = surface('#464c49', .82);
-const radiatorGroove = surface('#c7c8bf', .61);
-const fitting = new THREE.MeshStandardMaterial({ color: '#a79e8b', metalness: .67, roughness: .39 });
 const kitchenWindowWidth = kitchenWindow.right - kitchenWindow.left;
 const kitchenWindowCenter = (kitchenWindow.left + kitchenWindow.right) / 2;
-const sillWidth = kitchenWindowWidth + .12;
-box(sillWidth, .026, .27, kitchenWindowCenter, kitchenSill - .013, sideWallEnd + .025, sillMaterial);
-box(sillWidth, .014, .025, kitchenWindowCenter, kitchenSill - .019, sideWallEnd - .108, sillMaterial);
+const kitchenFrame = new THREE.Group();
+kitchenFrame.position.set(kitchenWindow.left, kitchenSill, sideWallEnd + .102);
+scene.add(kitchenFrame);
 
-const radiatorWidth = 1.1;
+const windowFinish = surface('#394144', .37);
+const beadFinish = surface('#343c3f', .43);
+const edgeSpacer = surface('#8b8d81', .49);
+
+function profileRing(left, bottom, width, height, face, depth, z, material) {
+  for (const x of [left + face / 2, left + width - face / 2]) {
+    kitchenFrame.add(beveledBox(face, height, depth, .001, x, bottom + height / 2, z, material));
+  }
+  for (const y of [bottom + face / 2, bottom + height - face / 2]) {
+    kitchenFrame.add(beveledBox(width - 2 * face, face, depth, .001, left + width / 2, y, z, material));
+  }
+}
+
+const kitchenWindowHeight = kitchenWindow.height;
+const outerFace = .057;
+profileRing(0, 0, kitchenWindowWidth, kitchenWindowHeight, outerFace, .070, 0, windowFinish);
+kitchenFrame.add(beveledBox(.063, kitchenWindowHeight - 2 * outerFace, .070, .0015,
+  kitchenWindowWidth / 2, kitchenWindowHeight / 2, 0, windowFinish));
+
+const paneWidth = kitchenWindowWidth / 2 - outerFace - .0315;
+const paneHeight = kitchenWindowHeight - 2 * outerFace;
+const paneGlass = glass.clone();
+paneGlass.roughness = .055;
+paneGlass.thickness = .004;
+paneGlass.envMapIntensity = .68;
+for (const left of [outerFace, kitchenWindowWidth / 2 + .0315]) {
+  profileRing(left, outerFace, paneWidth, paneHeight, .019, .039, -.009, beadFinish);
+  profileRing(left + .019, outerFace + .019, paneWidth - .038, paneHeight - .038, .004, .009, -.004, gasket);
+  profileRing(left + .023, outerFace + .023, paneWidth - .046, paneHeight - .046, .004, .015, .006, edgeSpacer);
+  const pane = box(paneWidth - .046, paneHeight - .046, .006,
+    left + paneWidth / 2, kitchenWindowHeight / 2, .005, paneGlass);
+  pane.castShadow = pane.receiveShadow = false;
+  kitchenFrame.add(pane);
+}
+
+const sillMaterial = surface('#e0e1db', .43);
+beveledBox(kitchenWindowWidth + .11, .027, .201, .0025,
+  kitchenWindowCenter, kitchenSill - .0135, sideWallEnd + .022, sillMaterial);
+
+const radiatorPaint = new THREE.MeshPhysicalMaterial({
+  color: '#e9e8e0', roughness: .43, clearcoat: .2, clearcoatRoughness: .42
+});
+const radiatorInterior = surface('#777a75', .65);
+const valvePlastic = surface('#ddded8', .52);
+const fitting = new THREE.MeshStandardMaterial({
+  color: '#9c9b92', metalness: .75, roughness: .32, envMap: reflections.texture, envMapIntensity: .32
+});
+const radiatorWidth = 1.10;
 const radiatorHeight = .50;
 const radiatorBottom = .14;
+const radiatorDepth = .102;
 const radiatorCenterY = radiatorBottom + radiatorHeight / 2;
+const radiatorTop = radiatorBottom + radiatorHeight;
 const radiatorCenterZ = sideWallEnd - .102;
-box(radiatorWidth, radiatorHeight, .098, kitchenWindowCenter, radiatorCenterY, radiatorCenterZ, radiatorPaint);
-box(radiatorWidth - .036, .008, .068, kitchenWindowCenter, radiatorBottom + radiatorHeight,
-  radiatorCenterZ, slots);
-for (let i = 0; i < 31; i++) {
-  const x = kitchenWindowCenter - radiatorWidth / 2 + .050 + i * (radiatorWidth - .100) / 30;
-  box(.012, radiatorHeight - .066, .003, x, radiatorCenterY, radiatorCenterZ - .050, radiatorGroove);
-  box(.012, .010, .069, x, radiatorBottom + radiatorHeight + .004, radiatorCenterZ, radiatorPaint);
+const radiatorLeft = kitchenWindowCenter - radiatorWidth / 2;
+const radiatorFront = radiatorCenterZ - radiatorDepth / 2;
+
+// Form the ribs and rounded ends in one continuous front sheet.
+const panelWidth = radiatorWidth - .012;
+const panelHeight = radiatorHeight - .011;
+const ribPitch = (radiatorWidth - .100) / 30;
+const panelGeometry = new THREE.PlaneGeometry(panelWidth, panelHeight, 372, 64);
+const panelPositions = panelGeometry.getAttribute('position');
+for (let i = 0; i < panelPositions.count; i++) {
+  const x = panelPositions.getX(i);
+  const y = panelPositions.getY(i);
+  const nearestRib = THREE.MathUtils.clamp(Math.round(x / ribPitch), -15, 15) * ribPitch;
+  const rib = 1 - THREE.MathUtils.smoothstep(Math.abs(x - nearestRib), .004, .013);
+  const roundedEnd = 1 - THREE.MathUtils.smoothstep(Math.abs(y), .193, .220);
+  panelPositions.setZ(i, .009 * rib * roundedEnd);
 }
-function radiatorCylinder(radius, length, x, y, z, material, horizontal = false) {
-  const part = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 16), material);
-  part.position.set(x, y, z);
-  if (horizontal) part.rotation.z = Math.PI / 2;
-  part.castShadow = part.receiveShadow = true;
-  scene.add(part);
+panelGeometry.computeVertexNormals();
+
+// ambientCG Metal029 height map, used only for the paint's fine grain.
+const powderCoat = await textureLoader.loadAsync('materials/radiator-powder-coat.webp');
+powderCoat.wrapS = powderCoat.wrapT = THREE.RepeatWrapping;
+powderCoat.repeat.set(panelWidth / .12, panelHeight / .12);
+powderCoat.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+const frontFinish = radiatorPaint.clone();
+frontFinish.bumpMap = powderCoat;
+frontFinish.bumpScale = .00012;
+const frontPanel = new THREE.Mesh(panelGeometry, frontFinish);
+frontPanel.rotation.y = Math.PI;
+frontPanel.position.set(kitchenWindowCenter, radiatorCenterY, radiatorFront + .0005);
+frontPanel.castShadow = frontPanel.receiveShadow = true;
+scene.add(frontPanel);
+
+beveledBox(panelWidth, panelHeight, .020, .003,
+  kitchenWindowCenter, radiatorCenterY, radiatorFront + .012, radiatorPaint);
+beveledBox(panelWidth, panelHeight, .018, .003,
+  kitchenWindowCenter, radiatorCenterY, radiatorCenterZ + .039, radiatorPaint);
+for (const x of [radiatorLeft + .007, radiatorLeft + radiatorWidth - .007]) {
+  beveledBox(.014, radiatorHeight - .004, radiatorDepth - .008, .003,
+    x, radiatorCenterY, radiatorCenterZ, radiatorPaint);
 }
-const valveX = kitchenWindowCenter - radiatorWidth / 2;
-const valveY = radiatorBottom + radiatorHeight - .060;
-radiatorCylinder(.019, .035, valveX - .013, valveY, radiatorCenterZ, fitting, true);
-radiatorCylinder(.025, .054, valveX - .054, valveY, radiatorCenterZ, radiatorPaint, true);
-for (const offset of [-.36, -.43]) {
-  const x = kitchenWindowCenter + offset;
-  radiatorCylinder(.010, radiatorBottom, x, radiatorBottom / 2, radiatorCenterZ, fitting);
-  radiatorCylinder(.017, .026, x, radiatorBottom - .016, radiatorCenterZ, fitting);
-  radiatorCylinder(.022, .008, x, .005, radiatorCenterZ, radiatorPaint);
+for (const z of [radiatorFront + .009, radiatorCenterZ + .042]) {
+  beveledBox(radiatorWidth, .012, .016, .002,
+    kitchenWindowCenter, radiatorTop - .006, z, radiatorPaint);
+}
+beveledBox(radiatorWidth - .04, .020, .066, .002,
+  kitchenWindowCenter, radiatorTop - .037, radiatorCenterZ, radiatorInterior);
+
+for (let i = 0; i < 35; i++) {
+  const x = radiatorLeft + .019 + i * (radiatorWidth - .038) / 34;
+  beveledBox(.012, .007, .077, .001,
+    x, radiatorTop - .006, radiatorCenterZ, radiatorPaint);
+}
+
+function radiatorCylinder(top, bottom, length, x, y, z, material, sides = 24, horizontal = false) {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, length, sides), material);
+  mesh.position.set(x, y, z);
+  if (horizontal) mesh.rotation.z = Math.PI / 2;
+  mesh.castShadow = mesh.receiveShadow = true;
+  scene.add(mesh);
+}
+
+const valveY = radiatorTop - .047;
+const connectionX = radiatorLeft + .028;
+radiatorCylinder(.018, .018, .022, radiatorLeft - .006, valveY, radiatorCenterZ, fitting, 6, true);
+radiatorCylinder(.024, .024, .011, radiatorLeft - .0225, valveY, radiatorCenterZ, fitting, 24, true);
+radiatorCylinder(.022, .025, .053, radiatorLeft - .0545, valveY, radiatorCenterZ, valvePlastic, 24, true);
+for (let i = 0; i < 20; i++) {
+  const angle = i * Math.PI * 2 / 20;
+  const groove = box(.040, .0025, .004, radiatorLeft - .055,
+    valveY + .0235 * Math.cos(angle), radiatorCenterZ + .0235 * Math.sin(angle), valvePlastic);
+  groove.rotation.x = angle;
+}
+for (const x of [connectionX, connectionX + .050]) {
+  radiatorCylinder(.008, .008, .106, x, .061, radiatorCenterZ, fitting);
+  radiatorCylinder(.014, .014, .020, x, .123, radiatorCenterZ, fitting, 6);
+  radiatorCylinder(.013, .013, .011, x, .137, radiatorCenterZ, fitting);
+  radiatorCylinder(.016, .023, .007, x, .0035, radiatorCenterZ, valvePlastic);
 }
 
 const side = opening('WIN-04');
