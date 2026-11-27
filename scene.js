@@ -190,6 +190,24 @@ const floor = box(innerRight, .16, sideWallEnd, innerRight / 2, -.08, sideWallEn
 floor.material.vertexColors = true;
 floor.geometry.dispose();
 floor.geometry = new THREE.BoxGeometry(innerRight, .16, sideWallEnd, 64, 1, 80);
+const screedTile = document.createElement('canvas');
+screedTile.width = screedTile.height = 768;
+const screedContext = screedTile.getContext('2d');
+screedContext.drawImage(screed.map.image, 0, 0, screedTile.width, screedTile.height);
+grain(screedContext, screedTile.width, screedTile.height, 24);
+const kitchenScreed = screed.clone();
+kitchenScreed.map = new THREE.CanvasTexture(screedTile);
+kitchenScreed.map.colorSpace = THREE.SRGBColorSpace;
+kitchenScreed.normalMap = screed.normalMap.clone();
+for (const texture of [kitchenScreed.map, kitchenScreed.normalMap]) {
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  texture.repeat.set(innerRight / 1.04, sideWallEnd / 1.04);
+  texture.needsUpdate = true;
+}
+kitchenScreed.normalScale.set(.63, .63);
+kitchenScreed.roughness = .94;
+
 const floorVertices = floor.geometry.attributes.position;
 const floorColors = [];
 for (let i = 0; i < floorVertices.count; i++) {
@@ -208,6 +226,26 @@ for (let i = 0; i < floorVertices.count; i++) {
     shade * (1 - .018 * kitchenWeight), shade * (1 - .105 * kitchenWeight));
 }
 floor.geometry.setAttribute('color', new THREE.Float32BufferAttribute(floorColors, 3));
+// Select the finer screed only on the top surface inside the kitchen.
+const floorIndex = floor.geometry.getIndex();
+const topFace = floor.geometry.groups[2];
+const floorEnd = topFace.start + topFace.count;
+const kitchenIndices = [];
+const otherIndices = [];
+for (let i = 0; i < floorIndex.count; i += 6) {
+  const first = floorIndex.getX(i);
+  const opposite = floorIndex.getX(i + 4);
+  const x = (floorVertices.getX(first) + floorVertices.getX(opposite) + innerRight) / 2;
+  const z = (floorVertices.getZ(first) + floorVertices.getZ(opposite) + sideWallEnd) / 2;
+  const inKitchen = i >= topFace.start && i < floorEnd && x >= kitchenLeft && z >= partitionStart;
+  const indices = inKitchen ? kitchenIndices : otherIndices;
+  for (let j = i; j < i + 6; j++) indices.push(floorIndex.getX(j));
+}
+floor.geometry.setIndex(otherIndices.concat(kitchenIndices));
+floor.geometry.clearGroups();
+floor.geometry.addGroup(0, otherIndices.length, 0);
+floor.geometry.addGroup(otherIndices.length, kitchenIndices.length, 1);
+floor.material = [screed, kitchenScreed];
 box(width, .16, patioDepth, width / 2, -.08, -patioDepth / 2, concrete);
 box(width, .15, roomDepth, width / 2, height + .075, roomDepth / 2, plaster);
 
@@ -402,9 +440,11 @@ profileRing(sashLeft + sashGap, outerFace + sashGap, paneWidth - 2 * sashGap,
   ], sashFinish);
 
 const paneGlass = glass.clone();
-paneGlass.roughness = .055;
+paneGlass.roughness = .091;
+paneGlass.specularIntensity = .74;
+paneGlass.ior = 1.53;
 paneGlass.thickness = .004;
-paneGlass.envMapIntensity = .93;
+paneGlass.envMapIntensity = 2.3;
 const kitchenReflection = new THREE.WebGLCubeRenderTarget(128, {
   type: renderer.extensions.has('EXT_color_buffer_float') ? THREE.HalfFloatType : THREE.UnsignedByteType
 });
