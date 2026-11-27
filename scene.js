@@ -221,7 +221,24 @@ interiorScreed.roughness = .94;
 
 const livingScreed = interiorScreed.clone();
 // Use isotropic mineral mottling instead of the larger directional screed marks.
-const livingFloorFinish = mineral('#a0978e', 32, .00065, .69);
+const livingFloorFinish = mineral('#9f9890', 32, .0009, .69);
+// Low-contrast aggregate, visible in the foreground and filtered in the distance.
+const aggregateTile = livingFloorFinish.map.image;
+const aggregateContext = aggregateTile.getContext('2d');
+let aggregateSeed = 813;
+function aggregateRandom() {
+  aggregateSeed = (Math.imul(aggregateSeed, 1664525) + 1013904223) >>> 0;
+  return aggregateSeed / 4294967296;
+}
+for (let i = 0; i < 14500; i++) {
+  const x = aggregateRandom() * aggregateTile.width;
+  const y = aggregateRandom() * aggregateTile.height;
+  const radius = .35 + aggregateRandom() * 1.25;
+  aggregateContext.fillStyle = i % 3 === 0 ? 'rgba(210,202,193,.20)' : 'rgba(71,66,59,.16)';
+  aggregateContext.beginPath();
+  aggregateContext.arc(x, y, radius, 0, Math.PI * 2);
+  aggregateContext.fill();
+}
 livingScreed.map = livingFloorFinish.map;
 livingScreed.bumpMap = livingFloorFinish.bumpMap;
 livingScreed.bumpScale = livingFloorFinish.bumpScale;
@@ -259,10 +276,10 @@ livingScreed.onBeforeCompile = shader => {
     if (bouncedRay.z < -0.03 && screedWorldPosition.z > screedFacade) {
       float travel = (screedFacade - screedWorldPosition.z) / bouncedRay.z;
       vec2 hit = (screedWorldPosition + bouncedRay * travel).xy;
-      float blur = clamp(0.18 + travel * 0.19, 0.22, 0.95);
+      float blur = clamp(0.28 + travel * 0.24, 0.34, 1.20);
       float glow = max(apertureGlow(hit, screedWindow, blur), apertureGlow(hit, screedDoor, blur));
       float grazing = 0.52 + 0.48 * pow(1.0 - abs(viewRay.y), 3.0);
-      outgoingLight += vec3(1.0, 0.92, 0.81) * glow * grazing * 0.105;
+      outgoingLight += vec3(1.0, 0.92, 0.81) * glow * grazing * 0.123;
     }
     #include <opaque_fragment>
   `);
@@ -833,7 +850,7 @@ Object.assign(sunlight.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, 
 sunlight.shadow.normalBias = .018;
 sunlight.shadow.radius = 4;
 
-const livingFill = new THREE.HemisphereLight('#fff0dd', '#cbbba6', .72);
+const livingFill = new THREE.HemisphereLight('#fff0dd', '#cbbba6', .86);
 scene.add(livingFill);
 const skyFill = new THREE.DirectionalLight('#dcecff', .42);
 skyFill.position.set(-1, 3.2, -2.8);
@@ -1012,7 +1029,7 @@ function select(id, animate, focus) {
   kitchenDaylight.visible = inKitchen;
   kitchenBounce.visible = inKitchen;
   livingFill.visible = !inKitchen;
-  sunlight.intensity = inKitchen ? 2.35 : .86;
+  sunlight.intensity = inKitchen ? 2.35 : .57;
   sunlight.shadow.radius = inKitchen ? 2.25 : 6;
   if (id === 'kitchen' && !kitchenReflectionReady) {
     captureGlazingReflection(kitchenReflectionCamera, kitchenFrame, paneGlass);
