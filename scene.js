@@ -667,6 +667,74 @@ sideFrame.rotation.y = Math.PI / 2;
 scene.add(sideFrame);
 livingWindow(sideFrame, sideEnd - sideStart, sideHeight);
 
+// Concept fit-out: keep heat emitters beside the full-height fixed glazing.
+const grilleEdge = surface('#505453', .52);
+const grilleInside = surface('#3d4140', .85);
+const grilleSlat = surface('#686c68', .63);
+
+function trenchConvector(centerX, centerZ, length, rotation = 0) {
+  const group = new THREE.Group();
+  group.position.set(centerX, 0, centerZ);
+  group.rotation.y = rotation;
+  scene.add(group);
+  const depth = .19;
+  const edge = .009;
+  group.add(box(length, .002, depth, 0, .001, 0, grilleInside));
+  for (const z of [-(depth - edge) / 2, (depth - edge) / 2]) {
+    group.add(beveledBox(length, .004, edge, .001, 0, .003, z, grilleEdge));
+  }
+  for (const x of [-(length - edge) / 2, (length - edge) / 2]) {
+    group.add(beveledBox(edge, .004, depth - 2 * edge, .001, x, .003, 0, grilleEdge));
+  }
+  const count = Math.floor((length - 2 * edge) / .023);
+  const slats = new THREE.InstancedMesh(new THREE.BoxGeometry(.011, .003, depth - 2 * edge),
+    grilleSlat, count);
+  const transform = new THREE.Matrix4();
+  for (let i = 0; i < count; i++) {
+    const x = ((i + .5) / count - .5) * (length - 2 * edge);
+    slats.setMatrixAt(i, transform.makeTranslation(x, .0035, 0));
+  }
+  slats.receiveShadow = true;
+  group.add(slats);
+}
+
+trenchConvector((windowBlock.left + windowBlock.right) / 2, thickness / 2 + .17,
+  windowBlock.right - windowBlock.left - .20);
+trenchConvector(innerRight - .17, (sideStart + sideEnd) / 2, sideEnd - sideStart - .20, Math.PI / 2);
+
+const outletPlate = surface('#e9e6df', .55);
+const outletInsert = surface('#dbd9d3', .60);
+const outletRecess = surface('#575654', .82);
+const outletMetal = surface('#a5a39b', .45);
+
+function outletGroup(count, x, z, rotation = 0) {
+  const group = new THREE.Group();
+  group.position.set(x, .30, z);
+  group.rotation.y = rotation;
+  scene.add(group);
+  const pitch = .071;
+  const frame = beveledBox(pitch * count + .014, .083, .009, .002, 0, 0, .0045, outletPlate);
+  group.add(frame);
+  function insert(radius, depth, x, y, z, material) {
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, depth, 24), material);
+    disc.rotation.x = Math.PI / 2;
+    disc.position.set(x, y, z);
+    group.add(disc);
+  }
+  for (let i = 0; i < count; i++) {
+    const center = (i - (count - 1) / 2) * pitch;
+    insert(.025, .002, center, 0, .0093, outletInsert);
+    for (const dx of [-.0095, .0095]) insert(.0025, .0015, center + dx, 0, .0105, outletRecess);
+    for (const y of [-.021, .021]) {
+      group.add(box(.010, .003, .002, center, y, .0106, outletMetal));
+    }
+  }
+}
+
+outletGroup(2, (windowBlock.right + door.left) / 2, thickness / 2 + .001);
+outletGroup(2, (door.right + width) / 2, thickness / 2 + .001);
+outletGroup(3, .001, 1.63, Math.PI / 2);
+
 scene.add(new THREE.HemisphereLight('#e9f3ff', '#cbc8bd', 1.28));
 const sunlight = new THREE.DirectionalLight('#fff4e5', 2.35);
 sunlight.position.set(4.8, 7, -5);
