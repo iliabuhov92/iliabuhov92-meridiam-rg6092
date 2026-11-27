@@ -345,6 +345,12 @@ kitchenGarden.rotation.y = Math.PI;
 kitchenGarden.position.set(kitchenWindowCenter - .8, 1.9, sideWallEnd + 9);
 kitchenGarden.visible = false;
 scene.add(kitchenGarden);
+// The landscape sits beyond the terrace so the glazing and slab retain parallax.
+const terraceGarden = new THREE.Mesh(new THREE.PlaneGeometry(35, 23.36),
+  new THREE.MeshBasicMaterial({ map: kitchenGardenMap, toneMapped: false, fog: false }));
+terraceGarden.position.set(width / 2 - 1.3, 3.65, -patioDepth - 9);
+scene.add(terraceGarden);
+
 
 const kitchenFrame = new THREE.Group();
 kitchenFrame.position.set(kitchenWindow.left, kitchenSill, sideWallEnd + .102);
@@ -736,14 +742,17 @@ outletGroup(2, (door.right + width) / 2, thickness / 2 + .001);
 outletGroup(3, .001, 1.63, Math.PI / 2);
 
 scene.add(new THREE.HemisphereLight('#e9f3ff', '#cbc8bd', 1.28));
-const sunlight = new THREE.DirectionalLight('#fff4e5', 2.35);
+const sunlight = new THREE.DirectionalLight('#fff4e5', 1.15);
 sunlight.position.set(4.8, 7, -5);
 sunlight.target.position.set(3, 0, 1);
 sunlight.castShadow = true;
 sunlight.shadow.mapSize.set(1024, 1024);
 Object.assign(sunlight.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, far: 24 });
 sunlight.shadow.normalBias = .018;
-sunlight.shadow.radius = 2.25;
+sunlight.shadow.radius = 4;
+
+const livingFill = new THREE.HemisphereLight('#fff5e9', '#c9bfa9', .56);
+scene.add(livingFill);
 const skyFill = new THREE.DirectionalLight('#dcecff', .42);
 skyFill.position.set(-1, 3.2, -2.8);
 skyFill.target.position.set(2.8, .7, 2.7);
@@ -916,7 +925,13 @@ function captureGlazingReflection(probe, windowGroup, material) {
 function select(id, animate, focus) {
   activeView = id;
   kitchenGarden.visible = id === 'kitchen';
-  kitchenFill.visible = id === 'kitchen';
+  const inKitchen = id === 'kitchen';
+  kitchenFill.visible = inKitchen;
+  kitchenDaylight.visible = inKitchen;
+  kitchenBounce.visible = inKitchen;
+  livingFill.visible = !inKitchen;
+  sunlight.intensity = inKitchen ? 2.35 : 1.15;
+  sunlight.shadow.radius = inKitchen ? 2.25 : 4;
   if (id === 'kitchen' && !kitchenReflectionReady) {
     captureGlazingReflection(kitchenReflectionCamera, kitchenFrame, paneGlass);
     kitchenReflectionReady = true;
