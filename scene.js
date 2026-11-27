@@ -279,7 +279,18 @@ livingScreed.onBeforeCompile = shader => {
       float blur = clamp(0.28 + travel * 0.24, 0.34, 1.20);
       float glow = max(apertureGlow(hit, screedWindow, blur), apertureGlow(hit, screedDoor, blur));
       float grazing = 0.52 + 0.48 * pow(1.0 - abs(viewRay.y), 3.0);
-      outgoingLight += vec3(1.0, 0.92, 0.81) * glow * grazing * 0.123;
+      outgoingLight += vec3(1.0, 0.94, 0.86) * glow * grazing * 0.17;
+    }
+    if (screedWorldPosition.z > screedFacade && screedWorldPosition.z < 4.5) {
+      vec2 floorPoint = screedWorldPosition.xz;
+      vec2 sunHit = vec2(floorPoint.x - floorPoint.y * 0.25, floorPoint.y * 0.68);
+      float lightMask = max(apertureGlow(sunHit, screedWindow, 0.42),
+        apertureGlow(sunHit, screedDoor, 0.46));
+      float foliage = sin(dot(floorPoint, vec2(7.1, 4.3)))
+        * sin(dot(floorPoint, vec2(-3.0, 8.1))) + 0.38 * sin(dot(floorPoint, vec2(13.3, -9.7)));
+      float sunlightPatch = smoothstep(-0.36, 0.83, foliage);
+      outgoingLight += vec3(1.0, 0.86, 0.67) * sunlightPatch * lightMask
+        * (1.0 - smoothstep(1.7, 4.5, floorPoint.y)) * 0.066;
     }
     #include <opaque_fragment>
   `);
@@ -322,7 +333,7 @@ floor.geometry.addGroup(0, otherIndices.length, 0);
 floor.geometry.addGroup(otherIndices.length, kitchenIndices.length, 1);
 floor.material = [livingScreed, interiorScreed];
 const terraceFinish = concrete.clone();
-terraceFinish.color.set('#ded7cb');
+terraceFinish.color.set('#ece5db');
 box(width, .16, patioDepth, width / 2, -.08, -patioDepth / 2, terraceFinish);
 box(width, .15, roomDepth, width / 2, height + .075, roomDepth / 2, livingPlaster);
 
@@ -417,6 +428,34 @@ const terraceGarden = new THREE.Mesh(new THREE.PlaneGeometry(35, 23.36),
   new THREE.MeshBasicMaterial({ map: kitchenGardenMap, toneMapped: false, fog: false }));
 terraceGarden.position.set(width / 2 - 1.3, 3.65, -patioDepth - 9);
 scene.add(terraceGarden);
+
+// The outbuilding in the reference sits beyond the lawn, separate from the photo plane.
+const outbuildingX = 4.2;
+const outbuildingZ = -patioDepth - 5.8;
+const outbuildingWidth = 4.6;
+const outbuildingHeight = 2.08;
+const outbuildingBrick = brick.clone();
+outbuildingBrick.repeat.set(4.35, 4.0);
+outbuildingBrick.needsUpdate = true;
+const outbuildingFinish = new THREE.MeshStandardMaterial({
+  map: outbuildingBrick, color: '#a36951', roughness: .94
+});
+box(outbuildingWidth, outbuildingHeight, .45, outbuildingX, .87, outbuildingZ, outbuildingFinish);
+box(outbuildingWidth + .10, .055, .54, outbuildingX, 1.925, outbuildingZ, surface('#705a4f'));
+const garagePanel = surface('#847a69', .77);
+const garageTrim = surface('#bcb09d', .74);
+const garageGroove = surface('#706858', .88);
+for (const center of [outbuildingX - 1.14, outbuildingX + 1.14]) {
+  const front = outbuildingZ + .235;
+  box(1.72, 1.40, .033, center, .59, front, garagePanel);
+  box(1.82, .059, .057, center, 1.31, front, garageTrim);
+  for (let row = 1; row < 8; row++) {
+    box(1.70, .008, .004, center, -.11 + row * .175, front + .018, garageGroove);
+  }
+}
+const gardenPath = mineral('#a79e8a', 33, .0009, .94);
+box(5.15, .035, 1.05, outbuildingX, -.17, outbuildingZ + .65, gardenPath);
+
 
 // Small real blades break the straight slab silhouette before the photographic garden.
 const blade = new THREE.BufferGeometry();
@@ -587,7 +626,7 @@ for (const y of [.151, kitchenWindowHeight - .151]) {
 const livingGlass = paneGlass.clone();
 livingGlass.envMapIntensity = .95;
 const terraceGlass = livingGlass.clone();
-terraceGlass.envMapIntensity = 3.45;
+terraceGlass.envMapIntensity = 4.15;
 terraceGlass.ior = 1.58;
 terraceGlass.transmission = .94;
 terraceGlass.roughness = .074;
