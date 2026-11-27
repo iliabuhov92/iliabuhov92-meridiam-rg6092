@@ -214,14 +214,15 @@ livingScreedTile.width = livingScreedTile.height = 384;
 const livingScreedContext = livingScreedTile.getContext('2d');
 livingScreedContext.imageSmoothingQuality = 'high';
 livingScreedContext.drawImage(screedTile, 0, 0, 384, 384);
-livingScreedContext.fillStyle = 'rgba(159, 159, 156, 0.40)';
+livingScreedContext.fillStyle = 'rgba(160, 150, 139, 0.48)';
 livingScreedContext.fillRect(0, 0, 384, 384);
 livingScreed.map = new THREE.CanvasTexture(livingScreedTile);
 livingScreed.map.colorSpace = THREE.SRGBColorSpace;
 livingScreed.map.wrapS = livingScreed.map.wrapT = THREE.RepeatWrapping;
 livingScreed.map.repeat.copy(interiorScreed.map.repeat);
 livingScreed.map.anisotropy = interiorScreed.map.anisotropy;
-livingScreed.normalScale.set(.21, .21);
+livingScreed.normalScale.set(.25, .25);
+livingScreed.roughness = .81;
 
 const floorVertices = floor.geometry.attributes.position;
 const floorColors = [];
@@ -256,7 +257,9 @@ floor.geometry.clearGroups();
 floor.geometry.addGroup(0, otherIndices.length, 0);
 floor.geometry.addGroup(otherIndices.length, kitchenIndices.length, 1);
 floor.material = [livingScreed, interiorScreed];
-box(width, .16, patioDepth, width / 2, -.08, -patioDepth / 2, concrete);
+const terraceFinish = concrete.clone();
+terraceFinish.color.set('#ded7cb');
+box(width, .16, patioDepth, width / 2, -.08, -patioDepth / 2, terraceFinish);
 box(width, .15, roomDepth, width / 2, height + .075, roomDepth / 2, livingPlaster);
 
 box(.16, height, roomDepth, -.08, height / 2, roomDepth / 2, livingPlaster);
@@ -350,6 +353,36 @@ const terraceGarden = new THREE.Mesh(new THREE.PlaneGeometry(35, 23.36),
   new THREE.MeshBasicMaterial({ map: kitchenGardenMap, toneMapped: false, fog: false }));
 terraceGarden.position.set(width / 2 - 1.3, 3.65, -patioDepth - 9);
 scene.add(terraceGarden);
+
+// Small real blades break the straight slab silhouette before the photographic garden.
+const blade = new THREE.BufferGeometry();
+blade.setAttribute('position', new THREE.Float32BufferAttribute(
+  [-.009, 0, 0, .009, 0, 0, .004, .065, .012], 3));
+blade.computeVertexNormals();
+const terraceGrass = new THREE.InstancedMesh(blade, new THREE.MeshStandardMaterial({
+  side: THREE.DoubleSide, roughness: .94
+}), 2400);
+const grassTransform = new THREE.Object3D();
+const grassTone = new THREE.Color();
+let grassSeed = 1272;
+function grassRandom() {
+  grassSeed = (Math.imul(grassSeed, 1664525) + 1013904223) >>> 0;
+  return grassSeed / 4294967296;
+}
+for (let i = 0; i < terraceGrass.count; i++) {
+  const x = grassRandom() * (width + 2.4) - 1.2;
+  const distance = Math.pow(grassRandom(), 2) * .66;
+  grassTransform.position.set(x, -.032, -patioDepth - .008 - distance);
+  grassTransform.rotation.y = grassRandom() * Math.PI * 2;
+  grassTransform.scale.set(1, .43 + grassRandom() * .78, 1);
+  grassTransform.updateMatrix();
+  terraceGrass.setMatrixAt(i, grassTransform.matrix);
+  grassTone.setHSL(.19 + grassRandom() * .05, .57 + grassRandom() * .16, .105 + grassRandom() * .09);
+  terraceGrass.setColorAt(i, grassTone);
+}
+terraceGrass.receiveShadow = true;
+scene.add(terraceGrass);
+
 
 
 const kitchenFrame = new THREE.Group();
@@ -490,8 +523,9 @@ for (const y of [.151, kitchenWindowHeight - .151]) {
 const livingGlass = paneGlass.clone();
 livingGlass.envMapIntensity = .95;
 const terraceGlass = livingGlass.clone();
-terraceGlass.envMapIntensity = 1.85;
-terraceGlass.roughness = .074;
+terraceGlass.envMapIntensity = 2.65;
+terraceGlass.transmission = .94;
+terraceGlass.roughness = .061;
 const terraceBead = windowFinish.clone();
 terraceBead.color.set('#505657');
 terraceBead.roughness = .30;
@@ -751,7 +785,7 @@ Object.assign(sunlight.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, 
 sunlight.shadow.normalBias = .018;
 sunlight.shadow.radius = 4;
 
-const livingFill = new THREE.HemisphereLight('#fff5e9', '#c9bfa9', .56);
+const livingFill = new THREE.HemisphereLight('#fff0dd', '#cbbba6', .64);
 scene.add(livingFill);
 const skyFill = new THREE.DirectionalLight('#dcecff', .42);
 skyFill.position.set(-1, 3.2, -2.8);
@@ -931,7 +965,7 @@ function select(id, animate, focus) {
   kitchenBounce.visible = inKitchen;
   livingFill.visible = !inKitchen;
   sunlight.intensity = inKitchen ? 2.35 : 1.15;
-  sunlight.shadow.radius = inKitchen ? 2.25 : 4;
+  sunlight.shadow.radius = inKitchen ? 2.25 : 6;
   if (id === 'kitchen' && !kitchenReflectionReady) {
     captureGlazingReflection(kitchenReflectionCamera, kitchenFrame, paneGlass);
     kitchenReflectionReady = true;
