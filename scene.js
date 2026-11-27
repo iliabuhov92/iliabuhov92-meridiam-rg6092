@@ -131,7 +131,18 @@ interiorPlaster.map.repeat.set(4.5, 3);
 interiorPlaster.normalMap = plaster.normalMap;
 interiorPlaster.normalScale.set(.85, .85);
 const livingPlaster = interiorPlaster.clone();
-livingPlaster.normalScale.set(.29, .29);
+livingPlaster.normalScale.set(.32, .32);
+const livingPlasterTile = document.createElement('canvas');
+livingPlasterTile.width = livingPlasterTile.height = 512;
+const plasterContext = livingPlasterTile.getContext('2d');
+plasterContext.fillStyle = '#ddd5c9';
+plasterContext.fillRect(0, 0, 512, 512);
+grain(plasterContext, 512, 512, 12);
+livingPlaster.map = new THREE.CanvasTexture(livingPlasterTile);
+livingPlaster.map.colorSpace = THREE.SRGBColorSpace;
+livingPlaster.map.wrapS = livingPlaster.map.wrapT = THREE.RepeatWrapping;
+livingPlaster.map.repeat.copy(interiorPlaster.map.repeat);
+livingPlaster.map.anisotropy = interiorPlaster.map.anisotropy;
 
 const concrete = mineral('#b5b5ad', 31, .0006, .92);
 const meadow = await textureLoader.loadAsync('materials/meadow.webp');
@@ -209,20 +220,14 @@ interiorScreed.normalScale.set(.63, .63);
 interiorScreed.roughness = .94;
 
 const livingScreed = interiorScreed.clone();
-const livingScreedTile = document.createElement('canvas');
-livingScreedTile.width = livingScreedTile.height = 384;
-const livingScreedContext = livingScreedTile.getContext('2d');
-livingScreedContext.imageSmoothingQuality = 'high';
-livingScreedContext.drawImage(screedTile, 0, 0, 384, 384);
-livingScreedContext.fillStyle = 'rgba(160, 150, 139, 0.48)';
-livingScreedContext.fillRect(0, 0, 384, 384);
-livingScreed.map = new THREE.CanvasTexture(livingScreedTile);
+// Use isotropic mineral mottling instead of the larger directional screed marks.
+livingScreed.map = mineral('#a0978e', 17, 0, .73).map;
 livingScreed.map.colorSpace = THREE.SRGBColorSpace;
 livingScreed.map.wrapS = livingScreed.map.wrapT = THREE.RepeatWrapping;
 livingScreed.map.repeat.copy(interiorScreed.map.repeat);
 livingScreed.map.anisotropy = interiorScreed.map.anisotropy;
-livingScreed.normalScale.set(.25, .25);
-livingScreed.roughness = .81;
+livingScreed.normalMap = null;
+livingScreed.roughness = .73;
 
 const floorVertices = floor.geometry.attributes.position;
 const floorColors = [];
@@ -233,7 +238,10 @@ for (let i = 0; i < floorVertices.count; i++) {
   const partition = z >= partitionStart && x >= kitchenLeft ? x - kitchenLeft : Infinity;
   const distance = Math.min(x, innerRight - x, rear, partition);
   const cloud = Math.sin(x * 2.3 + Math.sin(z * 1.4)) * Math.cos(z * 1.6 - x * .7);
-  const shade = 1 - .28 * Math.exp(-Math.max(0, distance) / .09) + cloud * .072;
+  const kitchenWeight = THREE.MathUtils.smoothstep(x, kitchenLeft, kitchenLeft + .08)
+    * THREE.MathUtils.smoothstep(z, partitionStart, partitionStart + .30);
+  const shade = 1 - .28 * Math.exp(-Math.max(0, distance) / .09)
+    + cloud * THREE.MathUtils.lerp(.026, .072, kitchenWeight);
   floorColors.push(shade * 1.025, shade * .982, shade * .895);
 }
 floor.geometry.setAttribute('color', new THREE.Float32BufferAttribute(floorColors, 3));
@@ -523,9 +531,10 @@ for (const y of [.151, kitchenWindowHeight - .151]) {
 const livingGlass = paneGlass.clone();
 livingGlass.envMapIntensity = .95;
 const terraceGlass = livingGlass.clone();
-terraceGlass.envMapIntensity = 2.65;
+terraceGlass.envMapIntensity = 3.45;
+terraceGlass.ior = 1.58;
 terraceGlass.transmission = .94;
-terraceGlass.roughness = .061;
+terraceGlass.roughness = .074;
 const terraceBead = windowFinish.clone();
 terraceBead.color.set('#505657');
 terraceBead.roughness = .30;
@@ -785,7 +794,7 @@ Object.assign(sunlight.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, 
 sunlight.shadow.normalBias = .018;
 sunlight.shadow.radius = 4;
 
-const livingFill = new THREE.HemisphereLight('#fff0dd', '#cbbba6', .64);
+const livingFill = new THREE.HemisphereLight('#fff0dd', '#cbbba6', .72);
 scene.add(livingFill);
 const skyFill = new THREE.DirectionalLight('#dcecff', .42);
 skyFill.position.set(-1, 3.2, -2.8);
@@ -964,7 +973,7 @@ function select(id, animate, focus) {
   kitchenDaylight.visible = inKitchen;
   kitchenBounce.visible = inKitchen;
   livingFill.visible = !inKitchen;
-  sunlight.intensity = inKitchen ? 2.35 : 1.15;
+  sunlight.intensity = inKitchen ? 2.35 : .86;
   sunlight.shadow.radius = inKitchen ? 2.25 : 6;
   if (id === 'kitchen' && !kitchenReflectionReady) {
     captureGlazingReflection(kitchenReflectionCamera, kitchenFrame, paneGlass);
