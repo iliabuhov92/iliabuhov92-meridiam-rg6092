@@ -130,6 +130,8 @@ interiorPlaster.map.wrapS = interiorPlaster.map.wrapT = THREE.RepeatWrapping;
 interiorPlaster.map.repeat.set(4.5, 3);
 interiorPlaster.normalMap = plaster.normalMap;
 interiorPlaster.normalScale.set(.85, .85);
+const livingPlaster = interiorPlaster.clone();
+livingPlaster.normalScale.set(.29, .29);
 
 const concrete = mineral('#b5b5ad', 31, .0006, .92);
 const meadow = await textureLoader.loadAsync('materials/meadow.webp');
@@ -206,6 +208,21 @@ for (const texture of [interiorScreed.map, interiorScreed.normalMap]) {
 interiorScreed.normalScale.set(.63, .63);
 interiorScreed.roughness = .94;
 
+const livingScreed = interiorScreed.clone();
+const livingScreedTile = document.createElement('canvas');
+livingScreedTile.width = livingScreedTile.height = 384;
+const livingScreedContext = livingScreedTile.getContext('2d');
+livingScreedContext.imageSmoothingQuality = 'high';
+livingScreedContext.drawImage(screedTile, 0, 0, 384, 384);
+livingScreedContext.fillStyle = 'rgba(159, 159, 156, 0.40)';
+livingScreedContext.fillRect(0, 0, 384, 384);
+livingScreed.map = new THREE.CanvasTexture(livingScreedTile);
+livingScreed.map.colorSpace = THREE.SRGBColorSpace;
+livingScreed.map.wrapS = livingScreed.map.wrapT = THREE.RepeatWrapping;
+livingScreed.map.repeat.copy(interiorScreed.map.repeat);
+livingScreed.map.anisotropy = interiorScreed.map.anisotropy;
+livingScreed.normalScale.set(.21, .21);
+
 const floorVertices = floor.geometry.attributes.position;
 const floorColors = [];
 for (let i = 0; i < floorVertices.count; i++) {
@@ -219,11 +236,30 @@ for (let i = 0; i < floorVertices.count; i++) {
   floorColors.push(shade * 1.025, shade * .982, shade * .895);
 }
 floor.geometry.setAttribute('color', new THREE.Float32BufferAttribute(floorColors, 3));
-floor.material = interiorScreed;
+// Select the finer screed only on the top surface inside the kitchen.
+const floorIndex = floor.geometry.getIndex();
+const topFace = floor.geometry.groups[2];
+const floorEnd = topFace.start + topFace.count;
+const kitchenIndices = [];
+const otherIndices = [];
+for (let i = 0; i < floorIndex.count; i += 6) {
+  const first = floorIndex.getX(i);
+  const opposite = floorIndex.getX(i + 4);
+  const x = (floorVertices.getX(first) + floorVertices.getX(opposite) + innerRight) / 2;
+  const z = (floorVertices.getZ(first) + floorVertices.getZ(opposite) + sideWallEnd) / 2;
+  const inKitchen = i >= topFace.start && i < floorEnd && x >= kitchenLeft && z >= partitionStart;
+  const indices = inKitchen ? kitchenIndices : otherIndices;
+  for (let j = i; j < i + 6; j++) indices.push(floorIndex.getX(j));
+}
+floor.geometry.setIndex(otherIndices.concat(kitchenIndices));
+floor.geometry.clearGroups();
+floor.geometry.addGroup(0, otherIndices.length, 0);
+floor.geometry.addGroup(otherIndices.length, kitchenIndices.length, 1);
+floor.material = [livingScreed, interiorScreed];
 box(width, .16, patioDepth, width / 2, -.08, -patioDepth / 2, concrete);
-box(width, .15, roomDepth, width / 2, height + .075, roomDepth / 2, interiorPlaster);
+box(width, .15, roomDepth, width / 2, height + .075, roomDepth / 2, livingPlaster);
 
-box(.16, height, roomDepth, -.08, height / 2, roomDepth / 2, interiorPlaster);
+box(.16, height, roomDepth, -.08, height / 2, roomDepth / 2, livingPlaster);
 // Continue the shell past the living area so the kitchen boundary stays open.
 const continuation = sideWallEnd - roomDepth;
 const continuationCenter = roomDepth + continuation / 2;
@@ -263,6 +299,7 @@ function frontWall(left, right, bottom, top) {
   const h = top - bottom;
   const wall = box(w, h, thickness, (left + right) / 2, (bottom + top) / 2, 0,
     wallMaterial(w, h, left, bottom));
+  for (let i = 0; i < 5; i++) wall.material[i] = livingPlaster;
   alignPlasterFace(wall, 4, 1);
 }
 frontWall(0, windowBlock.left, 0, height);
@@ -603,8 +640,11 @@ const side = opening('WIN-04');
 const [sideStart, sideEnd] = side.plan_edges_px.map(planY);
 const sideHeight = side.visual_height_mm / 1000;
 for (const [start,end,bottom,top] of [[0,sideStart,0,height],[sideEnd,sideWallEnd,0,height],[sideStart,sideEnd,sideHeight,height]]) {
-  box(thickness, top - bottom, end - start, rightWallCenter,
-    (bottom + top) / 2, (start + end) / 2, interiorPlaster);
+  const boundary = THREE.MathUtils.clamp(partitionStart, start, end);
+  for (const [from, to, finish] of [[start, boundary, livingPlaster], [boundary, end, interiorPlaster]]) {
+    if (to > from) box(thickness, top - bottom, to - from, rightWallCenter,
+      (bottom + top) / 2, (from + to) / 2, finish);
+  }
 }
 const sideFrame = new THREE.Group();
 sideFrame.position.set(rightWallCenter, 0, sideEnd);
