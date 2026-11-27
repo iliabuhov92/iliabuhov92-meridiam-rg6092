@@ -430,7 +430,7 @@ kitchenReflectionCamera.position.set(kitchenWindowCenter, kitchenSill + kitchenW
   sideWallEnd - .08);
 let kitchenReflectionReady = false;
 
-function glazedPane(group, left, bottom, w, h, inset, material) {
+function glazedPane(group, left, bottom, w, h, inset, material, trim = beadFinish, recess = 0) {
   const bead = .014;
   const seal = .003;
   const border = bead + seal;
@@ -438,13 +438,13 @@ function glazedPane(group, left, bottom, w, h, inset, material) {
     [0, inset + .016], [0, inset - .014], [.002, inset - .016],
     [.008, inset - .013], [bead, inset - .006],
     [bead, inset + .016], [0, inset + .016]
-  ], beadFinish);
+  ], trim);
   profileRing(group, left + bead, bottom + bead, w - 2 * bead, h - 2 * bead, [
     [0, inset + .01], [0, inset - .006], [.001, inset - .0065],
     [seal, inset - .002], [seal, inset + .01], [0, inset + .01]
   ], windowSeal);
   const pane = box(w - 2 * border, h - 2 * border, .006,
-    left + w / 2, bottom + h / 2, inset + .001, material);
+    left + w / 2, bottom + h / 2, inset + .001 + recess, material);
   pane.castShadow = pane.receiveShadow = false;
   group.add(pane);
 }
@@ -483,14 +483,20 @@ for (const y of [.151, kitchenWindowHeight - .151]) {
 // Use the kitchen's mitred profiles and gasket detail on the living-room glazing.
 const livingGlass = paneGlass.clone();
 livingGlass.envMapIntensity = .95;
-function livingWindow(group, span, rise) {
+const terraceGlass = livingGlass.clone();
+terraceGlass.envMapIntensity = 1.85;
+terraceGlass.roughness = .074;
+const terraceBead = windowFinish.clone();
+terraceBead.color.set('#505657');
+terraceBead.roughness = .30;
+function livingWindow(group, span, rise, glassFinish = livingGlass, trim = beadFinish, recess = 0) {
   const mullion = .057;
   profileRing(group, 0, 0, span, rise, outerProfile, windowFinish);
   group.add(beveledBox(mullion, rise - 2 * outerFace, .070, .0025,
     span / 2, rise / 2, .003, windowFinish));
   const w = span / 2 - outerFace - mullion / 2;
   for (const left of [outerFace, span / 2 + mullion / 2]) {
-    glazedPane(group, left, outerFace, w, rise - 2 * outerFace, -.010, livingGlass);
+    glazedPane(group, left, outerFace, w, rise - 2 * outerFace, -.010, glassFinish, trim, recess);
   }
 }
 
@@ -498,7 +504,16 @@ const terraceWindow = new THREE.Group();
 terraceWindow.position.set(windowBlock.right, 0, .015);
 terraceWindow.rotation.y = Math.PI;
 scene.add(terraceWindow);
-livingWindow(terraceWindow, windowBlock.right - windowBlock.left, windowBlock.height);
+livingWindow(terraceWindow, windowBlock.right - windowBlock.left, windowBlock.height,
+  terraceGlass, terraceBead, .008);
+
+const terraceReflection = new THREE.WebGLCubeRenderTarget(128, {
+  type: kitchenReflection.texture.type
+});
+const terraceReflectionCamera = new THREE.CubeCamera(.06, 24, terraceReflection);
+terraceReflectionCamera.position.set((windowBlock.left + windowBlock.right) / 2,
+  windowBlock.height / 2, .19);
+let terraceReflectionReady = false;
 
 const doorSpan = door.right - door.left;
 const jamb = .071;
@@ -817,23 +832,30 @@ function updateViewZoom() {
   camera.zoom = points ? frameZoom(view, selectedDimension?.center.toArray() ?? view.target, points) : 1;
   camera.updateProjectionMatrix();
 }
+function captureGlazingReflection(probe, windowGroup, material) {
+  const visibleMeasures = measures.filter(item => item.line.visible);
+  for (const item of visibleMeasures) item.line.visible = false;
+  windowGroup.visible = false;
+  try {
+    probe.update(renderer, scene);
+    material.envMap = probe.renderTarget.texture;
+    material.needsUpdate = true;
+  } finally {
+    windowGroup.visible = true;
+    for (const item of visibleMeasures) item.line.visible = true;
+  }
+}
 function select(id, animate, focus) {
   activeView = id;
   kitchenGarden.visible = id === 'kitchen';
   kitchenFill.visible = id === 'kitchen';
   if (id === 'kitchen' && !kitchenReflectionReady) {
-    const visibleMeasures = measures.filter(item => item.line.visible);
-    for (const item of visibleMeasures) item.line.visible = false;
-    kitchenFrame.visible = false;
-    try {
-      kitchenReflectionCamera.update(renderer, scene);
-      paneGlass.envMap = kitchenReflection.texture;
-      paneGlass.needsUpdate = true;
-      kitchenReflectionReady = true;
-    } finally {
-      kitchenFrame.visible = true;
-      for (const item of visibleMeasures) item.line.visible = true;
-    }
+    captureGlazingReflection(kitchenReflectionCamera, kitchenFrame, paneGlass);
+    kitchenReflectionReady = true;
+  }
+  if ((id === 'inside' || id === 'threshold') && !terraceReflectionReady) {
+    captureGlazingReflection(terraceReflectionCamera, terraceWindow, terraceGlass);
+    terraceReflectionReady = true;
   }
   if (!focus) markDimension();
   const view = views[id];
