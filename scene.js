@@ -125,15 +125,13 @@ const [plaster, screed] = await Promise.all([
   scannedSurface('screed', .28, .87)
 ]);
 // Warm, fine-grained finish matched to the kitchen photo reference.
-const kitchenPlaster = mineral('#ddd4c7', 38, 0, .92);
-kitchenPlaster.map.wrapS = kitchenPlaster.map.wrapT = THREE.RepeatWrapping;
-kitchenPlaster.map.repeat.set(4.5, 3);
-kitchenPlaster.normalMap = plaster.normalMap;
-kitchenPlaster.normalScale.set(.85, .85);
+const interiorPlaster = mineral('#ddd4c7', 38, 0, .92);
+interiorPlaster.map.wrapS = interiorPlaster.map.wrapT = THREE.RepeatWrapping;
+interiorPlaster.map.repeat.set(4.5, 3);
+interiorPlaster.normalMap = plaster.normalMap;
+interiorPlaster.normalScale.set(.85, .85);
 
 const concrete = mineral('#b5b5ad', 31, .0006, .92);
-const frame = surface('#30383b', .49);
-const gasket = surface('#1b2225', .82);
 const meadow = await textureLoader.loadAsync('materials/meadow.webp');
 meadow.colorSpace = THREE.SRGBColorSpace;
 meadow.mapping = THREE.EquirectangularReflectionMapping;
@@ -163,7 +161,7 @@ function wallMaterial(span, rise, left, bottom) {
   const bumpMap = map.clone();
   bumpMap.colorSpace = THREE.NoColorSpace;
   const exterior = new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: .022, roughness: .92 });
-  return [plaster, plaster, plaster, plaster, plaster, exterior];
+  return [interiorPlaster, interiorPlaster, interiorPlaster, interiorPlaster, interiorPlaster, exterior];
 }
 const thickness = .28;
 const innerRight = planX(frontChain.edges_px.at(-1));
@@ -195,18 +193,18 @@ screedTile.width = screedTile.height = 768;
 const screedContext = screedTile.getContext('2d');
 screedContext.drawImage(screed.map.image, 0, 0, screedTile.width, screedTile.height);
 grain(screedContext, screedTile.width, screedTile.height, 24);
-const kitchenScreed = screed.clone();
-kitchenScreed.map = new THREE.CanvasTexture(screedTile);
-kitchenScreed.map.colorSpace = THREE.SRGBColorSpace;
-kitchenScreed.normalMap = screed.normalMap.clone();
-for (const texture of [kitchenScreed.map, kitchenScreed.normalMap]) {
+const interiorScreed = screed.clone();
+interiorScreed.map = new THREE.CanvasTexture(screedTile);
+interiorScreed.map.colorSpace = THREE.SRGBColorSpace;
+interiorScreed.normalMap = screed.normalMap.clone();
+for (const texture of [interiorScreed.map, interiorScreed.normalMap]) {
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   texture.repeat.set(innerRight / 1.04, sideWallEnd / 1.04);
   texture.needsUpdate = true;
 }
-kitchenScreed.normalScale.set(.63, .63);
-kitchenScreed.roughness = .94;
+interiorScreed.normalScale.set(.63, .63);
+interiorScreed.roughness = .94;
 
 const floorVertices = floor.geometry.attributes.position;
 const floorColors = [];
@@ -217,65 +215,42 @@ for (let i = 0; i < floorVertices.count; i++) {
   const partition = z >= partitionStart && x >= kitchenLeft ? x - kitchenLeft : Infinity;
   const distance = Math.min(x, innerRight - x, rear, partition);
   const cloud = Math.sin(x * 2.3 + Math.sin(z * 1.4)) * Math.cos(z * 1.6 - x * .7);
-  const kitchenWeight = THREE.MathUtils.smoothstep(x, kitchenLeft, kitchenLeft + .08)
-    * THREE.MathUtils.smoothstep(z, partitionStart, partitionStart + .30);
-  const contactDepth = THREE.MathUtils.lerp(.12, .09, kitchenWeight);
-  const contactStrength = THREE.MathUtils.lerp(.24, .28, kitchenWeight);
-  const shade = 1 - contactStrength * Math.exp(-Math.max(0, distance) / contactDepth) + cloud * .072;
-  floorColors.push(shade * (1 + .025 * kitchenWeight),
-    shade * (1 - .018 * kitchenWeight), shade * (1 - .105 * kitchenWeight));
+  const shade = 1 - .28 * Math.exp(-Math.max(0, distance) / .09) + cloud * .072;
+  floorColors.push(shade * 1.025, shade * .982, shade * .895);
 }
 floor.geometry.setAttribute('color', new THREE.Float32BufferAttribute(floorColors, 3));
-// Select the finer screed only on the top surface inside the kitchen.
-const floorIndex = floor.geometry.getIndex();
-const topFace = floor.geometry.groups[2];
-const floorEnd = topFace.start + topFace.count;
-const kitchenIndices = [];
-const otherIndices = [];
-for (let i = 0; i < floorIndex.count; i += 6) {
-  const first = floorIndex.getX(i);
-  const opposite = floorIndex.getX(i + 4);
-  const x = (floorVertices.getX(first) + floorVertices.getX(opposite) + innerRight) / 2;
-  const z = (floorVertices.getZ(first) + floorVertices.getZ(opposite) + sideWallEnd) / 2;
-  const inKitchen = i >= topFace.start && i < floorEnd && x >= kitchenLeft && z >= partitionStart;
-  const indices = inKitchen ? kitchenIndices : otherIndices;
-  for (let j = i; j < i + 6; j++) indices.push(floorIndex.getX(j));
-}
-floor.geometry.setIndex(otherIndices.concat(kitchenIndices));
-floor.geometry.clearGroups();
-floor.geometry.addGroup(0, otherIndices.length, 0);
-floor.geometry.addGroup(otherIndices.length, kitchenIndices.length, 1);
-floor.material = [screed, kitchenScreed];
+floor.material = interiorScreed;
 box(width, .16, patioDepth, width / 2, -.08, -patioDepth / 2, concrete);
-box(width, .15, roomDepth, width / 2, height + .075, roomDepth / 2, plaster);
+box(width, .15, roomDepth, width / 2, height + .075, roomDepth / 2, interiorPlaster);
 
-box(.16, height, roomDepth, -.08, height / 2, roomDepth / 2, plaster);
+box(.16, height, roomDepth, -.08, height / 2, roomDepth / 2, interiorPlaster);
 // Continue the shell past the living area so the kitchen boundary stays open.
 const continuation = sideWallEnd - roomDepth;
 const continuationCenter = roomDepth + continuation / 2;
 
-box(width, .15, continuation, width / 2, height + .075, continuationCenter, plaster);
-box(.16, height, continuation, -.08, height / 2, continuationCenter, plaster);
+box(width, .15, continuation, width / 2, height + .075, continuationCenter, interiorPlaster);
+box(.16, height, continuation, -.08, height / 2, continuationCenter, interiorPlaster);
 // Remaining cut surfaces outside the kitchen are temporary.
-box(kitchenLeft, height, .16, kitchenLeft / 2, height / 2, sideWallEnd + .08, plaster);
+box(kitchenLeft, height, .16, kitchenLeft / 2, height / 2, sideWallEnd + .08, interiorPlaster);
 box(.16, height, sideWallEnd - partitionStart, kitchenLeft - .08, height / 2,
-  (partitionStart + sideWallEnd) / 2, kitchenPlaster);
+  (partitionStart + sideWallEnd) / 2, interiorPlaster);
 function kitchenWall(left, right, bottom, top) {
   const span = right - left;
   const rise = top - bottom;
   const cladding = wallMaterial(span, rise, left, bottom);
   cladding[4] = cladding[5];
-  cladding[0] = cladding[1] = cladding[2] = cladding[3] = cladding[5] = kitchenPlaster;
   const wall = box(span, rise, thickness, (left + right) / 2, (bottom + top) / 2,
     sideWallEnd + thickness / 2, cladding);
-  // Keep the interior plaster coordinates aligned across the window opening.
+  alignPlasterFace(wall, 5, -1);
+}
+function alignPlasterFace(wall, face, direction) {
   const positions = wall.geometry.getAttribute('position');
   const uv = wall.geometry.getAttribute('uv');
-  const interior = wall.geometry.groups[5];
+  const interior = wall.geometry.groups[face];
   const indices = wall.geometry.getIndex();
   for (let i = interior.start; i < interior.start + interior.count; i++) {
     const j = indices.getX(i);
-    uv.setXY(j, -(positions.getX(j) + wall.position.x) / 3,
+    uv.setXY(j, direction * (positions.getX(j) + wall.position.x) / 3,
       (positions.getY(j) + wall.position.y) / 2);
   }
 }
@@ -286,52 +261,16 @@ kitchenWall(kitchenLeft, innerRight + thickness, kitchenHead, height);
 function frontWall(left, right, bottom, top) {
   const w = right - left;
   const h = top - bottom;
-  box(w, h, thickness, (left + right) / 2, (bottom + top) / 2, 0, wallMaterial(w, h, left, bottom));
+  const wall = box(w, h, thickness, (left + right) / 2, (bottom + top) / 2, 0,
+    wallMaterial(w, h, left, bottom));
+  alignPlasterFace(wall, 4, 1);
 }
 frontWall(0, windowBlock.left, 0, height);
 frontWall(windowBlock.right, door.left, 0, height);
 frontWall(door.right, width, 0, height);
 
-function frameBlock(span, rise, group, paneDetails = true) {
-  const border = .065;
-  function part(w, h, x, y, material, depth = .065, z = 0) {
-    const mesh = box(w, h, depth, x, y, z, material);
-    group.add(mesh);
-  }
-  part(border, rise, border / 2, rise / 2, frame);
-  part(border, rise, span - border / 2, rise / 2, frame);
-  part(span, border, span / 2, rise - border / 2, frame);
-  part(span, border, span / 2, border / 2, frame);
-  const seal = .012;
-  const innerWidth = span - border * 2;
-  const innerHeight = rise - border * 2;
-  part(seal, innerHeight, border + seal / 2, rise / 2, gasket, .036);
-  part(seal, innerHeight, span - border - seal / 2, rise / 2, gasket, .036);
-  part(innerWidth, seal, span / 2, border + seal / 2, gasket, .036);
-  part(innerWidth, seal, span / 2, rise - border - seal / 2, gasket, .036);
-  part(innerWidth - seal * 2, innerHeight - seal * 2, span / 2, rise / 2, glass, .018);
-  if (paneDetails) part(.038, rise - border * 2, span / 2, rise / 2, frame);
-}
 for (const block of [windowBlock, door]) {
   frontWall(block.left, block.right, block.height, height);
-  const group = new THREE.Group();
-  group.position.x = block.left;
-  scene.add(group);
-  if (block === door) {
-    const span = block.right - block.left;
-    box(.07, block.height, .16, block.left + .035, block.height / 2, 0, frame);
-    box(.07, block.height, .16, block.right - .035, block.height / 2, 0, frame);
-    box(span, .07, .16, (block.left + block.right) / 2, block.height - .035, 0, frame);
-    // Hold the glazed leaf open along the exterior, clear of the walking axis.
-    const leaf = new THREE.Group();
-    leaf.position.set(block.left + .08, 0, -.16);
-    leaf.rotation.y = Math.PI / 2;
-    group.position.x = 0;
-    group.add(leaf);
-    frameBlock(span - .16, block.height - .08, leaf, false);
-  } else {
-    frameBlock(block.right - block.left, block.height, group);
-  }
 }
 
 function beveledBox(w, h, d, radius, x, y, z, material) {
@@ -388,7 +327,7 @@ const handleFinish = new THREE.MeshStandardMaterial({
 });
 
 // Sweep the visible profile around a rectangle, with mitred corners.
-function profileRing(left, bottom, width, height, section, material) {
+function profileRing(group, left, bottom, width, height, section, material) {
   const vertices = [];
   const triangles = [];
   const corners = [[0, 0, 1, 1], [width, 0, -1, 1],
@@ -412,16 +351,17 @@ function profileRing(left, bottom, width, height, section, material) {
   geometry.computeVertexNormals();
   const mesh = new THREE.Mesh(geometry, material);
   mesh.castShadow = mesh.receiveShadow = true;
-  kitchenFrame.add(mesh);
+  group.add(mesh);
 }
 
 const kitchenWindowHeight = kitchenWindow.height;
 const outerFace = .043;
 const mullionFace = .066;
-profileRing(0, 0, kitchenWindowWidth, kitchenWindowHeight, [
+const outerProfile = [
   [0, .035], [0, -.027], [.001, -.032], [.003, -.035],
   [.033, -.035], [.037, -.034], [.043, -.026], [.043, .035], [0, .035]
-], windowFinish);
+];
+profileRing(kitchenFrame, 0, 0, kitchenWindowWidth, kitchenWindowHeight, outerProfile, windowFinish);
 kitchenFrame.add(beveledBox(mullionFace, kitchenWindowHeight - 2 * outerFace, .070, .0025,
   kitchenWindowWidth / 2, kitchenWindowHeight / 2, .003, windowFinish));
 
@@ -430,10 +370,10 @@ const paneHeight = kitchenWindowHeight - outerFace * 2;
 const sashLeft = kitchenWindowWidth / 2 + mullionFace / 2;
 const sashGap = .004;
 const sashFace = .036;
-profileRing(sashLeft, outerFace, paneWidth, paneHeight, [
+profileRing(kitchenFrame, sashLeft, outerFace, paneWidth, paneHeight, [
   [0, -.016], [0, -.025], [.006, -.025], [.008, -.020], [.008, -.016], [0, -.016]
 ], windowSeal);
-profileRing(sashLeft + sashGap, outerFace + sashGap, paneWidth - 2 * sashGap,
+profileRing(kitchenFrame, sashLeft + sashGap, outerFace + sashGap, paneWidth - 2 * sashGap,
   paneHeight - 2 * sashGap, [
     [0, .012], [0, -.034], [.001, -.042], [.003, -.047], [.007, -.049],
     [.028, -.049], [.032, -.047], [.036, -.040], [.036, .012], [0, .012]
@@ -453,28 +393,28 @@ kitchenReflectionCamera.position.set(kitchenWindowCenter, kitchenSill + kitchenW
   sideWallEnd - .08);
 let kitchenReflectionReady = false;
 
-function kitchenPane(left, bottom, w, h, inset) {
+function glazedPane(group, left, bottom, w, h, inset, material) {
   const bead = .014;
   const seal = .003;
   const border = bead + seal;
-  profileRing(left, bottom, w, h, [
+  profileRing(group, left, bottom, w, h, [
     [0, inset + .016], [0, inset - .014], [.002, inset - .016],
     [.008, inset - .013], [bead, inset - .006],
     [bead, inset + .016], [0, inset + .016]
   ], beadFinish);
-  profileRing(left + bead, bottom + bead, w - 2 * bead, h - 2 * bead, [
+  profileRing(group, left + bead, bottom + bead, w - 2 * bead, h - 2 * bead, [
     [0, inset + .01], [0, inset - .006], [.001, inset - .0065],
     [seal, inset - .002], [seal, inset + .01], [0, inset + .01]
   ], windowSeal);
   const pane = box(w - 2 * border, h - 2 * border, .006,
-    left + w / 2, bottom + h / 2, inset + .001, paneGlass);
+    left + w / 2, bottom + h / 2, inset + .001, material);
   pane.castShadow = pane.receiveShadow = false;
-  kitchenFrame.add(pane);
+  group.add(pane);
 }
-kitchenPane(outerFace, outerFace, paneWidth, paneHeight, -.010);
+glazedPane(kitchenFrame, outerFace, outerFace, paneWidth, paneHeight, -.010, paneGlass);
 const sashInset = sashGap + sashFace;
-kitchenPane(sashLeft + sashInset, outerFace + sashInset,
-  paneWidth - 2 * sashInset, paneHeight - 2 * sashInset, -.026);
+glazedPane(kitchenFrame, sashLeft + sashInset, outerFace + sashInset,
+  paneWidth - 2 * sashInset, paneHeight - 2 * sashInset, -.026, paneGlass);
 
 // Narrow rectangular rosette and a curved aluminium lever.
 const handleX = sashLeft + sashGap + sashFace / 2;
@@ -501,6 +441,63 @@ kitchenFrame.add(handle);
 const hingeX = kitchenWindowWidth - outerFace - .004;
 for (const y of [.151, kitchenWindowHeight - .151]) {
   kitchenFrame.add(beveledBox(.018, .062, .013, .003, hingeX, y, -.041, sashFinish));
+}
+
+// Use the kitchen's mitred profiles and gasket detail on the living-room glazing.
+const livingGlass = paneGlass.clone();
+livingGlass.envMapIntensity = .95;
+function livingWindow(group, span, rise) {
+  const mullion = .057;
+  profileRing(group, 0, 0, span, rise, outerProfile, windowFinish);
+  group.add(beveledBox(mullion, rise - 2 * outerFace, .070, .0025,
+    span / 2, rise / 2, .003, windowFinish));
+  const w = span / 2 - outerFace - mullion / 2;
+  for (const left of [outerFace, span / 2 + mullion / 2]) {
+    glazedPane(group, left, outerFace, w, rise - 2 * outerFace, -.010, livingGlass);
+  }
+}
+
+const terraceWindow = new THREE.Group();
+terraceWindow.position.set(windowBlock.right, 0, .015);
+terraceWindow.rotation.y = Math.PI;
+scene.add(terraceWindow);
+livingWindow(terraceWindow, windowBlock.right - windowBlock.left, windowBlock.height);
+
+const doorSpan = door.right - door.left;
+const jamb = .071;
+const doorDepth = .122;
+for (const x of [door.left + jamb / 2, door.right - jamb / 2]) {
+  beveledBox(jamb, door.height, doorDepth, .0025, x, door.height / 2, -.024, windowFinish);
+}
+beveledBox(doorSpan - 2 * jamb, jamb, doorDepth, .0025,
+  (door.left + door.right) / 2, door.height - jamb / 2, -.024, windowFinish);
+beveledBox(doorSpan - 2 * jamb, .015, .095, .002,
+  (door.left + door.right) / 2, .0075, -.025, handleFinish);
+
+// Keep the glazed leaf open along the exterior, hinged to the jamb.
+const terraceLeaf = new THREE.Group();
+terraceLeaf.position.set(door.left + jamb, .018, -.093);
+terraceLeaf.rotation.y = Math.PI / 2;
+scene.add(terraceLeaf);
+const leafSpan = doorSpan - 2 * jamb - .012;
+const leafRise = door.height - jamb - .030;
+const leafFace = .075;
+for (const y of [.22, leafRise / 2, leafRise - .22]) {
+  beveledBox(.036, .087, .032, .005, door.left + jamb - .010, y + .018, -.101, sashFinish);
+}
+profileRing(terraceLeaf, 0, 0, leafSpan, leafRise, [
+  [0, .034], [0, -.027], [.003, -.034], [.063, -.034],
+  [.070, -.032], [leafFace, -.023], [leafFace, .034], [0, .034]
+], sashFinish);
+glazedPane(terraceLeaf, leafFace, leafFace, leafSpan - 2 * leafFace,
+  leafRise - 2 * leafFace, -.006, livingGlass);
+for (const z of [-.040, .040]) {
+  const stileX = leafSpan - leafFace / 2;
+  terraceLeaf.add(beveledBox(.029, .147, .012, .003, stileX, 1.02, z, sashFinish));
+  terraceLeaf.add(beveledBox(.020, .023, .045, .004, stileX, 1.065,
+    Math.sign(z) * .063, handleFinish));
+  terraceLeaf.add(beveledBox(.106, .021, .021, .006, stileX - .041, 1.065,
+    Math.sign(z) * .081, handleFinish));
 }
 
 const sillMaterial = surface('#e0e1db', .43);
@@ -606,18 +603,14 @@ const side = opening('WIN-04');
 const [sideStart, sideEnd] = side.plan_edges_px.map(planY);
 const sideHeight = side.visual_height_mm / 1000;
 for (const [start,end,bottom,top] of [[0,sideStart,0,height],[sideEnd,sideWallEnd,0,height],[sideStart,sideEnd,sideHeight,height]]) {
-  // Divide the continuous side wall at the kitchen finish boundary.
-  const boundary = THREE.MathUtils.clamp(partitionStart, start, end);
-  for (const [from, to, finish] of [[start, boundary, plaster], [boundary, end, kitchenPlaster]]) {
-    if (to > from) box(thickness, top - bottom, to - from, rightWallCenter,
-      (bottom + top) / 2, (from + to) / 2, finish);
-  }
+  box(thickness, top - bottom, end - start, rightWallCenter,
+    (bottom + top) / 2, (start + end) / 2, interiorPlaster);
 }
 const sideFrame = new THREE.Group();
 sideFrame.position.set(rightWallCenter, 0, sideEnd);
 sideFrame.rotation.y = Math.PI / 2;
 scene.add(sideFrame);
-frameBlock(sideEnd - sideStart, sideHeight, sideFrame);
+livingWindow(sideFrame, sideEnd - sideStart, sideHeight);
 
 scene.add(new THREE.HemisphereLight('#e9f3ff', '#cbc8bd', 1.28));
 const sunlight = new THREE.DirectionalLight('#fff4e5', 2.35);
