@@ -221,13 +221,52 @@ interiorScreed.roughness = .94;
 
 const livingScreed = interiorScreed.clone();
 // Use isotropic mineral mottling instead of the larger directional screed marks.
-livingScreed.map = mineral('#a0978e', 17, 0, .73).map;
+const livingFloorFinish = mineral('#a0978e', 32, .00065, .69);
+livingScreed.map = livingFloorFinish.map;
+livingScreed.bumpMap = livingFloorFinish.bumpMap;
+livingScreed.bumpScale = livingFloorFinish.bumpScale;
 livingScreed.map.colorSpace = THREE.SRGBColorSpace;
 livingScreed.map.wrapS = livingScreed.map.wrapT = THREE.RepeatWrapping;
 livingScreed.map.repeat.copy(interiorScreed.map.repeat);
 livingScreed.map.anisotropy = interiorScreed.map.anisotropy;
+livingScreed.bumpMap.wrapS = livingScreed.bumpMap.wrapT = THREE.RepeatWrapping;
+livingScreed.bumpMap.repeat.copy(livingScreed.map.repeat);
+livingScreed.bumpMap.anisotropy = livingScreed.map.anisotropy;
 livingScreed.normalMap = null;
-livingScreed.roughness = .73;
+livingScreed.roughness = .69;
+
+// Approximate the broad reflection of the terrace apertures on the matte screed.
+// Intersect the reflected view ray with the glazing wall so the sheen moves with the camera.
+livingScreed.onBeforeCompile = shader => {
+  shader.uniforms.screedWindow = { value: new THREE.Vector3(windowBlock.left, windowBlock.right, windowBlock.height) };
+  shader.uniforms.screedDoor = { value: new THREE.Vector3(door.left, door.right, door.height) };
+  shader.uniforms.screedFacade = { value: thickness / 2 };
+  shader.vertexShader = `varying vec3 screedWorldPosition;
+` + shader.vertexShader.replace(
+    '#include <worldpos_vertex>', '#include <worldpos_vertex>\n  screedWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  shader.fragmentShader = `
+    varying vec3 screedWorldPosition;
+    uniform vec3 screedWindow;
+    uniform vec3 screedDoor;
+    uniform float screedFacade;
+    float apertureGlow(vec2 hit, vec3 opening, float blur) {
+      vec2 bounds = min(hit - vec2(opening.x, 0.0), vec2(opening.yz) - hit);
+      return smoothstep(-blur, blur, bounds.x) * smoothstep(-blur, blur, bounds.y);
+    }
+  ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
+    vec3 viewRay = normalize(screedWorldPosition - cameraPosition);
+    vec3 bouncedRay = reflect(viewRay, vec3(0.0, 1.0, 0.0));
+    if (bouncedRay.z < -0.03 && screedWorldPosition.z > screedFacade) {
+      float travel = (screedFacade - screedWorldPosition.z) / bouncedRay.z;
+      vec2 hit = (screedWorldPosition + bouncedRay * travel).xy;
+      float blur = clamp(0.18 + travel * 0.19, 0.22, 0.95);
+      float glow = max(apertureGlow(hit, screedWindow, blur), apertureGlow(hit, screedDoor, blur));
+      float grazing = 0.52 + 0.48 * pow(1.0 - abs(viewRay.y), 3.0);
+      outgoingLight += vec3(1.0, 0.92, 0.81) * glow * grazing * 0.105;
+    }
+    #include <opaque_fragment>
+  `);
+};
 
 const floorVertices = floor.geometry.attributes.position;
 const floorColors = [];
