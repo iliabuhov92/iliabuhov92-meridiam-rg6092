@@ -1,0 +1,19 @@
+<!doctype html><html lang="ru" data-buttons="glass"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="../premium/mark.svg" type="image/svg+xml"><title>Меридиам · Прогулка по дому</title><link rel="stylesheet" href="../brand.css">
+<link rel="stylesheet" href="tour.css?v=42">
+<link rel="stylesheet" href="buttons-preview.css?v=2">
+<link rel="stylesheet" href="liquid.css?v=42">
+<script>
+const preview = new URLSearchParams(location.search).get('buttons');
+if (['ivory','graphite'].includes(preview)) document.documentElement.dataset.buttons = preview;
+</script></head><body><main id="stage" aria-label="Панорамная прогулка по дому"><canvas id="view" tabindex="0" aria-label="Обзор на 360 градусов. Используй стрелки клавиатуры или перетаскивание."></canvas><svg id="lines" aria-hidden="true"></svg><div id="overlays"></div><header><a href="../index.html#home" aria-label="Вернуться к дому"><span aria-hidden="true">←</span><b>МЕРИДИАМ</b></a><h1 id="room">На крыльце</h1></header><aside id="planPanel" hidden><div><h2 id="planTitle">План дома</h2><button id="expandPlan" aria-pressed="false">Увеличить</button><button id="closePlan" aria-label="Закрыть план">×</button></div><svg id="plan" viewBox="0 0 500 460" role="img" aria-label="План текущего дома и направление взгляда"></svg><div id="planKey" hidden></div><button id="mapMode">Во двор</button><p id="planLegend">Текущая точка и направление взгляда</p></aside>
+<p id="status" role="status">Загрузка панорамы…</p><p id="measurementNote" hidden>Размеры утверждённой модели · не натурные обмеры</p><nav aria-label="Управление прогулкой"><div id="destinations"></div><button id="planToggle" disabled aria-pressed="false">Планировка</button><button id="dimensionsToggle" disabled aria-pressed="false">Размеры</button></nav><p class="help">Потяни для осмотра · Нажми круг для перехода</p><div id="error" role="alert" hidden></div></main><script>
+document.querySelector('header a').href='../index.html'+location.hash;window.tourFailure=function(error){
+ console.error(error);
+ document.getElementById('status').hidden=true;
+ const panel=document.getElementById('error');
+ panel.hidden=false;
+ panel.textContent='Не удалось запустить панораму. Проверь поддержку WebGL в браузере. ';
+ const retry=document.createElement('button');
+ retry.textContent='Повторить';retry.onclick=()=>location.reload();panel.append(retry);
+};
+</script><script src="viewer.js" onerror="tourFailure(event)"></script></body></html>

@@ -1,0 +1,65 @@
+/* A tinted base preserves contrast on sunlit panoramas. */
+[data-buttons=glass] :is(nav,header,#planPanel:not(.expanded)){
+ --tint:rgba(14,25,25,.94);
+ --shine:0;
+ background:
+   radial-gradient(ellipse 145px 76px at var(--light-x,25%) var(--light-y,0%),rgb(255 255 248 / var(--shine)),transparent),
+   linear-gradient(155deg,#ffffff19,transparent 38%,#0001 73%,#ffffff0e),
+   var(--tint);
+ border:1px solid #ffffff38;
+ box-shadow:inset 0 1px 1px #ffffff54,inset 1px 0 2px #ffffff22,
+   inset 0 -2px 4px #07131350,0 5px 20px #07121029,0 1px 3px #0002;
+ color:#fff
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ [data-buttons=glass] :is(nav,header,#planPanel:not(.expanded)){
+   --tint:rgba(10,22,22,.74);
+   -webkit-backdrop-filter:blur(19px) saturate(145%);
+   backdrop-filter:blur(19px) saturate(145%)
+ }
+}
+[data-buttons=glass] header{border-radius:19px;padding:12px 16px}
+[data-buttons=glass] header h1{color:#fffffff0;margin-top:5px}
+[data-buttons=glass] #planPanel:not(.expanded)>div:first-child{background:transparent}
+[data-buttons=glass] nav{padding:6px;gap:3px}
+[data-buttons=glass] nav::before{
+ content:"";position:absolute;pointer-events:none;inset:-1px;padding:1px;border-radius:inherit;
+ background:linear-gradient(158deg,#ffffffe0,transparent 31%,transparent 68%,#fff9);
+ -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+ -webkit-mask-composite:xor;mask-composite:exclude
+}
+[data-buttons=glass] nav button{transition:transform .2s,box-shadow .2s,background-color .2s}
+[data-buttons=glass] nav button:is([aria-pressed=true],[data-target=entry],[data-target=living],[data-target=junction],:only-child){
+ box-shadow:inset 0 1px 2px white,inset 0 -2px 4px #47331519,0 1px 3px #0002
+}
+[data-buttons=glass] nav button[aria-pressed=true]{background:linear-gradient(#f6e5c3,#e6c991)}
+@media(hover:hover){
+ [data-buttons=glass] nav button:hover{box-shadow:inset 0 1px 1px #ffffff69,inset 0 0 0 1px #ffffff24}
+}
+[data-buttons=glass] nav button:active{transform:scale(.96)}
+@media(max-width:740px),(max-height:560px){
+ [data-buttons=glass] header{padding:9px 11px;border-radius:15px}
+ [data-buttons=glass] #planPanel:not(.expanded) #plan{border-radius:9px}
+}
+@media(max-width:850px) and (min-height:421px){
+ [data-buttons=glass] #destinations{padding:1px;gap:2px}
+ [data-buttons=glass] nav{gap:2px}
+}
+@media(prefers-reduced-motion:reduce){
+ [data-buttons=glass] nav button{transition:none;transform:none}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ [data-buttons=glass] :is(nav,header,#planPanel:not(.expanded)){
+   background:#11201f;-webkit-backdrop-filter:none;backdrop-filter:none
+ }
+}
+#stage header a{pointer-events:auto;color:inherit;text-decoration:none;display:flex;align-items:center;gap:9px;min-height:32px}
+#stage header a span{font:400 21px/1 Arial;color:#f3dfb8}
+#stage.quiet header a{pointer-events:none}
+#stage header a:focus-visible{outline:2px solid #f3dfb8;outline-offset:3px}
+#error button{border-radius:18px;background:#f3dfb8;color:#13221f;padding:8px 14px}
+@media(max-width:740px){#stage header a{gap:6px;min-height:30px}#stage header b{font-size:13px;letter-spacing:.05em}}
+@media(max-width:420px) and (min-height:421px){
+ #stage #destinations button{overflow-wrap:normal;word-break:normal;min-width:min-content;padding-inline:5px}
+ #stage #destinations{justify-content:safe center}
+}

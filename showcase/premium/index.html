@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../premium/mark.svg" type="image/svg+xml"><title>Что рядом — Меридиам</title>
+<link rel="stylesheet" href="../brand.css">
+<link rel="stylesheet" href="area.css?v=43"></head>
+<body>
+<style>*{box-sizing:border-box}body{margin:0;background:#13201c;color:white;font:16px Arial}button,a{font:inherit;padding:0;border:none;background:none;color:inherit;cursor:pointer;text-decoration:none}strong{font:400 22px Meridiam;letter-spacing:.15em;text-transform:uppercase}</style><button hidden data-open="routes"></button><dialog id="routes" aria-labelledby="route-title">
+ <div id="atlas" aria-label="Схема путей от дома" tabindex="0">
+  <div id="terrain"></div>
+ </div>
+ <div class="areaTop">
+  <div><strong>Меридиам</strong><h2 id="route-title">Что рядом</h2></div>
+  <button class="close frost" autofocus><span aria-hidden="true">←</span> Вернуться к дому</button>
+ </div>
+ <div id="compass" class="frost" role="img" aria-label="Север сверху, восток справа, юг снизу, запад слева"><span>С</span><span>В</span><span>Ю</span><span>З</span><svg viewBox="0 0 32 44" aria-hidden="true"><path fill="#f5d69c" d="M16 1 24 25 16 21 8 25Z"/><path fill="#fff9" d="M16 43 24 26 16 23 8 26Z"/></svg></div>
+ <div id="mapTools" class="frost" role="group" aria-label="Управление картой">
+  <button id="closer" aria-label="Приблизить">+</button>
+  <button id="farther" aria-label="Отдалить">−</button>
+  <button id="overview" aria-label="Вернуть масштаб" title="Вернуть масштаб"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+ </div>
+ <div id="routePanel" class="frost">
+  <div id="options" role="group" aria-label="Места рядом">
+   <button data-id="school" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5zM6 11v6q6 4 12 0v-6m4-2v8"/></svg>Гимназия № 12</button>
+   <button data-id="mall" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 8h16l1 13H3L4 8Zm4 3V7a4 4 0 0 1 8 0v4"/></svg>ТЦ «Европейский»</button>
+   <button data-id="mfc" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 9h20L12 3 2 9Zm4 3v6m6-6v6m6-6v6M3 21h18"/></svg>МФЦ</button>
+  </div>
+  <div class="routeInfo" aria-live="polite">
+   <button id="backHome">← Дом</button><div><b id="address"></b><span id="scope"></span></div>
+   <button id="detail">Здание</button><a id="directions" rel="noopener noreferrer" target="_blank"></a>
+  </div>
+  <small><span>Ориентировочно · </span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></small>
+ </div>
+ <p id="areaStatus" role="status"></p>
+</dialog>
+<script src="area.js"></script><script>const modal=document.querySelector("dialog");modal.querySelector(".close").onclick=()=>modal.close();modal.addEventListener("close",()=>location.replace("../index.html#nearby"));if(!modal.open)document.querySelector("[data-open]").click()</script></body></html>
